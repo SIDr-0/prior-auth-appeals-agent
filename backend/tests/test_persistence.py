@@ -1,4 +1,5 @@
 import pytest
+from datetime import datetime
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
@@ -13,7 +14,12 @@ from app.domain.control_types import (
 )
 from app.persistence.base import Base
 from app.persistence.database import create_engine_from_url
-from app.persistence.models import PHASE_1_CASE_TYPE, ArtifactHeaderRecord, CaseHeaderRecord
+from app.persistence.models import (
+    PHASE_1_CASE_TYPE,
+    ArtifactHeaderRecord,
+    AuditEventRecord,
+    CaseHeaderRecord,
+)
 
 
 def test_persistence_schema_supports_case_and_artifact_headers() -> None:
@@ -41,6 +47,8 @@ def test_persistence_schema_supports_case_and_artifact_headers() -> None:
         )
 
         session.add(case_record)
+        session.commit()
+
         session.add(artifact_record)
         session.commit()
 
@@ -80,6 +88,8 @@ def test_persistence_stores_explicit_enum_values_in_database() -> None:
                 stop_state_category=StopStateCategory.ESCALATION_REQUIRED,
             )
         )
+        session.commit()
+
         session.add(
             ArtifactHeaderRecord(
                 artifact_id="artifact-raw-001",
@@ -140,6 +150,195 @@ def test_persistence_rejects_invalid_case_type_at_database_level() -> None:
                 workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
                 case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
                 stop_state_category=None,
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_persistence_supports_case_audit_events_with_created_at() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-audit-001",
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
+                stop_state_category=None,
+            )
+        )
+        session.commit()
+
+        session.add(
+            AuditEventRecord(
+                audit_event_id="audit-001",
+                case_id="case-audit-001",
+                artifact_id=None,
+                event_type="case_created",
+                actor_type="system",
+                event_summary="Case header persisted for intake preparation.",
+            )
+        )
+        session.commit()
+
+    with test_session() as session:
+        persisted_event = session.scalar(
+            select(AuditEventRecord).where(AuditEventRecord.audit_event_id == "audit-001")
+        )
+
+        assert persisted_event is not None
+        assert persisted_event.case_id == "case-audit-001"
+        assert persisted_event.artifact_id is None
+        assert persisted_event.created_at is not None
+
+
+def test_persistence_supports_artifact_linked_audit_events_in_creation_order() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-audit-ordered-001",
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_workflow_state=CaseWorkflowState.PRIOR_AUTH_READY_FOR_REVIEW,
+                stop_state_category=None,
+            )
+        )
+        session.commit()
+
+        session.add(
+            ArtifactHeaderRecord(
+                artifact_id="artifact-audit-001",
+                case_id="case-audit-ordered-001",
+                artifact_family=ArtifactFamily.READINESS_SUMMARY,
+                lifecycle_status=ArtifactLifecycleStatus.CANONICAL,
+                review_status=ReviewStatus.APPROVED,
+                version_number=1,
+            )
+        )
+        session.commit()
+
+        session.add_all(
+            [
+                AuditEventRecord(
+                    audit_event_id="audit-ordered-001",
+                    case_id="case-audit-ordered-001",
+                    artifact_id=None,
+                    event_type="review_requested",
+                    actor_type="system",
+                    event_summary="Case advanced for reviewer attention.",
+                    created_at=datetime(2026, 4, 15, 9, 0, 0),
+                ),
+                AuditEventRecord(
+                    audit_event_id="audit-ordered-002",
+                    case_id="case-audit-ordered-001",
+                    artifact_id="artifact-audit-001",
+                    event_type="artifact_attached",
+                    actor_type="reviewer",
+                    event_summary="Readiness summary linked to the case audit trail.",
+                    created_at=datetime(2026, 4, 15, 9, 5, 0),
+                ),
+            ]
+        )
+        session.commit()
+
+    with test_session() as session:
+        ordered_events = session.scalars(
+            select(AuditEventRecord)
+            .where(AuditEventRecord.case_id == "case-audit-ordered-001")
+            .order_by(AuditEventRecord.created_at.asc(), AuditEventRecord.audit_event_id.asc())
+        ).all()
+
+        assert [event.audit_event_id for event in ordered_events] == [
+            "audit-ordered-001",
+            "audit-ordered-002",
+        ]
+        assert ordered_events[1].artifact_id == "artifact-audit-001"
+
+
+def test_persistence_rejects_artifact_with_missing_case_foreign_key() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            ArtifactHeaderRecord(
+                artifact_id="artifact-orphan-001",
+                case_id="missing-case-001",
+                artifact_family=ArtifactFamily.FACT_PACKAGE,
+                lifecycle_status=ArtifactLifecycleStatus.CANONICAL,
+                review_status=ReviewStatus.APPROVED,
+                version_number=1,
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_persistence_rejects_audit_event_with_missing_case_foreign_key() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            AuditEventRecord(
+                audit_event_id="audit-orphan-case-001",
+                case_id="missing-case-001",
+                artifact_id=None,
+                event_type="case_review_requested",
+                actor_type="system",
+                event_summary="Attempted audit event without a persisted case.",
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_persistence_rejects_audit_event_with_missing_artifact_foreign_key() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-audit-fk-001",
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
+                stop_state_category=None,
+            )
+        )
+        session.add(
+            AuditEventRecord(
+                audit_event_id="audit-orphan-artifact-001",
+                case_id="case-audit-fk-001",
+                artifact_id="missing-artifact-001",
+                event_type="artifact_link_attempted",
+                actor_type="system",
+                event_summary="Attempted audit event without a persisted artifact.",
             )
         )
 

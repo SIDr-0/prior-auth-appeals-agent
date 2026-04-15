@@ -1,6 +1,8 @@
 from enum import Enum as PyEnum
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Integer, String
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.control_types import (
@@ -79,3 +81,27 @@ class ArtifactHeaderRecord(Base):
         nullable=False,
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class AuditEventRecord(Base):
+    """Append-only audit event for explicit backend actions tied to a case."""
+
+    __tablename__ = "audit_events"
+
+    audit_event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=False,
+    )
+    artifact_id: Mapped[str | None] = mapped_column(
+        ForeignKey("artifact_headers.artifact_id"),
+        nullable=True,
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_summary: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
