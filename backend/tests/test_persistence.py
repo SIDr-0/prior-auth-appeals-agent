@@ -32,6 +32,7 @@ def test_persistence_schema_supports_case_and_artifact_headers() -> None:
     with test_session() as session:
         case_record = CaseHeaderRecord(
             case_id="case-001",
+            parent_case_id=None,
             case_type="adult_outpatient_lumbar_spine_mri",
             workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
             case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
@@ -82,6 +83,7 @@ def test_persistence_stores_explicit_enum_values_in_database() -> None:
         session.add(
             CaseHeaderRecord(
                 case_id="case-raw-001",
+                parent_case_id=None,
                 case_type=PHASE_1_CASE_TYPE,
                 workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
                 case_workflow_state=CaseWorkflowState.PRIOR_AUTH_READY_FOR_REVIEW,
@@ -146,6 +148,7 @@ def test_persistence_rejects_invalid_case_type_at_database_level() -> None:
         session.add(
             CaseHeaderRecord(
                 case_id="case-invalid-001",
+                parent_case_id=None,
                 case_type="invalid_case_type",
                 workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
                 case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
@@ -168,6 +171,7 @@ def test_persistence_supports_case_audit_events_with_created_at() -> None:
         session.add(
             CaseHeaderRecord(
                 case_id="case-audit-001",
+                parent_case_id=None,
                 case_type=PHASE_1_CASE_TYPE,
                 workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
                 case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
@@ -210,6 +214,7 @@ def test_persistence_supports_artifact_linked_audit_events_in_creation_order() -
         session.add(
             CaseHeaderRecord(
                 case_id="case-audit-ordered-001",
+                parent_case_id=None,
                 case_type=PHASE_1_CASE_TYPE,
                 workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
                 case_workflow_state=CaseWorkflowState.PRIOR_AUTH_READY_FOR_REVIEW,
@@ -325,6 +330,7 @@ def test_persistence_rejects_audit_event_with_missing_artifact_foreign_key() -> 
         session.add(
             CaseHeaderRecord(
                 case_id="case-audit-fk-001",
+                parent_case_id=None,
                 case_type=PHASE_1_CASE_TYPE,
                 workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
                 case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
@@ -339,6 +345,99 @@ def test_persistence_rejects_audit_event_with_missing_artifact_foreign_key() -> 
                 event_type="artifact_link_attempted",
                 actor_type="system",
                 event_summary="Attempted audit event without a persisted artifact.",
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()
+
+
+def test_persistence_supports_standalone_case_without_parent_case_id() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-standalone-001",
+                parent_case_id=None,
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_workflow_state=CaseWorkflowState.PRIOR_AUTH_READY_FOR_REVIEW,
+                stop_state_category=None,
+            )
+        )
+        session.commit()
+
+    with test_session() as session:
+        standalone_case = session.scalar(
+            select(CaseHeaderRecord).where(CaseHeaderRecord.case_id == "case-standalone-001")
+        )
+
+        assert standalone_case is not None
+        assert standalone_case.parent_case_id is None
+
+
+def test_persistence_supports_child_case_with_existing_parent_case_id() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-parent-001",
+                parent_case_id=None,
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_workflow_state=CaseWorkflowState.PRIOR_AUTH_READY_FOR_REVIEW,
+                stop_state_category=None,
+            )
+        )
+        session.commit()
+
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-child-001",
+                parent_case_id="case-parent-001",
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.FIRST_LEVEL_APPEAL_PREPARATION,
+                case_workflow_state=CaseWorkflowState.APPEAL_PREP_IN_PROGRESS,
+                stop_state_category=None,
+            )
+        )
+        session.commit()
+
+    with test_session() as session:
+        child_case = session.scalar(
+            select(CaseHeaderRecord).where(CaseHeaderRecord.case_id == "case-child-001")
+        )
+
+        assert child_case is not None
+        assert child_case.parent_case_id == "case-parent-001"
+
+
+def test_persistence_rejects_invalid_parent_case_id_at_database_level() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-child-invalid-parent-001",
+                parent_case_id="missing-parent-001",
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.FIRST_LEVEL_APPEAL_PREPARATION,
+                case_workflow_state=CaseWorkflowState.APPEAL_PREP_IN_PROGRESS,
+                stop_state_category=None,
             )
         )
 

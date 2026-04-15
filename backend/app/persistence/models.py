@@ -43,6 +43,10 @@ class CaseHeaderRecord(Base):
     )
 
     case_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    parent_case_id: Mapped[str | None] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=True,
+    )
     case_type: Mapped[str] = mapped_column(String(64), nullable=False)
     workflow_family: Mapped[WorkflowFamily] = mapped_column(
         control_vocab_enum(WorkflowFamily),

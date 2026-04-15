@@ -15,6 +15,7 @@ from app.domain.control_types import (
 def test_case_header_separates_workflow_and_stop_fields() -> None:
     case_header = CaseHeader(
         case_id="case-001",
+        parent_case_id=None,
         case_type="adult_outpatient_lumbar_spine_mri",
         workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
         case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
@@ -24,6 +25,7 @@ def test_case_header_separates_workflow_and_stop_fields() -> None:
     assert case_header.workflow_family == WorkflowFamily.PRIOR_AUTH_PREPARATION
     assert case_header.case_workflow_state == CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS
     assert case_header.stop_state_category == StopStateCategory.ESCALATION_REQUIRED
+    assert case_header.parent_case_id is None
 
 
 def test_artifact_header_separates_family_lifecycle_and_review_fields() -> None:
@@ -45,6 +47,7 @@ def test_case_header_rejects_artifact_lifecycle_field() -> None:
     with pytest.raises(ValidationError):
         CaseHeader(
             case_id="case-001",
+            parent_case_id=None,
             case_type="adult_outpatient_lumbar_spine_mri",
             workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
             case_workflow_state=CaseWorkflowState.PRIOR_AUTH_READY_FOR_REVIEW,
@@ -69,7 +72,20 @@ def test_case_type_is_constrained_to_phase_one_scope() -> None:
     with pytest.raises(ValidationError):
         CaseHeader(
             case_id="case-001",
+            parent_case_id="case-parent-001",
             case_type="free_form_case_type",
             workflow_family=WorkflowFamily.FIRST_LEVEL_APPEAL_PREPARATION,
             case_workflow_state=CaseWorkflowState.APPEAL_PREP_IN_PROGRESS,
         )
+
+
+def test_case_header_supports_optional_parent_case_id() -> None:
+    case_header = CaseHeader(
+        case_id="case-child-001",
+        parent_case_id="case-parent-001",
+        case_type="adult_outpatient_lumbar_spine_mri",
+        workflow_family=WorkflowFamily.FIRST_LEVEL_APPEAL_PREPARATION,
+        case_workflow_state=CaseWorkflowState.APPEAL_PREP_IN_PROGRESS,
+    )
+
+    assert case_header.parent_case_id == "case-parent-001"

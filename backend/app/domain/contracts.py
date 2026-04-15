@@ -21,6 +21,7 @@ class CaseHeader(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     case_id: str
+    parent_case_id: str | None = None
     case_type: CaseType
     workflow_family: WorkflowFamily
     case_workflow_state: CaseWorkflowState
