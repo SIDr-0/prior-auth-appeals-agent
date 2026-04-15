@@ -1,11 +1,39 @@
+# Python
 __pycache__/
-*.pyc
-.venv/
-.env
-node_modules/
-dist/
-build/
-.coverage
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.Python
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment files
+.env
+.env.*
+
+# IDE / editors
+.idea/
 .vscode/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+pip-wheel-metadata/
