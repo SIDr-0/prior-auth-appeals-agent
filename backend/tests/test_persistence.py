@@ -20,6 +20,7 @@ from app.persistence.models import (
     AuditEventRecord,
     CaseHeaderRecord,
 )
+from app.persistence.synthetic_seed import build_synthetic_header_seed
 
 
 def test_persistence_schema_supports_case_and_artifact_headers() -> None:
@@ -443,3 +444,52 @@ def test_persistence_rejects_invalid_parent_case_id_at_database_level() -> None:
 
         with pytest.raises(IntegrityError):
             session.commit()
+
+
+def test_synthetic_header_seed_inserts_cleanly_into_sqlite_schema() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    synthetic_seed = build_synthetic_header_seed()
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add_all(synthetic_seed.case_headers)
+        session.commit()
+
+        session.add_all(synthetic_seed.artifact_headers)
+        session.commit()
+
+        session.add_all(synthetic_seed.audit_events)
+        session.commit()
+
+    with test_session() as session:
+        seeded_cases = session.scalars(
+            select(CaseHeaderRecord).order_by(CaseHeaderRecord.case_id.asc())
+        ).all()
+        seeded_artifacts = session.scalars(
+            select(ArtifactHeaderRecord).order_by(ArtifactHeaderRecord.artifact_id.asc())
+        ).all()
+        seeded_audits = session.scalars(
+            select(AuditEventRecord).order_by(AuditEventRecord.created_at.asc())
+        ).all()
+
+        assert len(seeded_cases) == 2
+        assert len(seeded_artifacts) == 4
+        assert len(seeded_audits) == 4
+        seeded_cases_by_id = {case.case_id: case for case in seeded_cases}
+        assert seeded_cases_by_id["case-prior-auth-001"].parent_case_id is None
+        assert seeded_cases_by_id["case-appeal-001"].parent_case_id == "case-prior-auth-001"
+        assert {artifact.case_id for artifact in seeded_artifacts} == {
+            "case-prior-auth-001",
+            "case-appeal-001",
+        }
+        assert {event.case_id for event in seeded_audits} == {
+            "case-prior-auth-001",
+            "case-appeal-001",
+        }
+        assert {event.artifact_id for event in seeded_audits if event.artifact_id is not None} == {
+            "artifact-fact-package-001",
+            "artifact-appeal-draft-001",
+        }
