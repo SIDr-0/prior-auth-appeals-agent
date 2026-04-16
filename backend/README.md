@@ -5,9 +5,30 @@ This directory contains the minimal runnable backend-first shell for the project
 At this stage:
 
 - `app/main.py` defines the FastAPI application entrypoint.
-- `GET /health` is the only API route.
+- `GET /health`, `GET /cases`, and `GET /cases/{case_id}` are available read-only routes.
 - `app/config.py` contains a minimal settings stub used at startup.
-- `tests/` covers importability and the health endpoint only.
-- No domain logic, workflow logic, database wiring, schema definitions, or migrations are included.
+- `app/persistence/dev_seed_loader.py` and `app/dev/load_synthetic_seed.py` provide a dev-only synthetic seed path for the local SQLite database.
+- `tests/` covers the current contracts, persistence layer, query helpers, case-detail assembly, and read-only API surface.
+- No workflow logic, agent behavior, payer integrations, or migrations are included.
 
 The current scaffold is intentionally small so future work can add explicit control surfaces without unwinding premature structure.
+
+## Local Dev
+
+Install dependencies from `backend/`:
+
+```powershell
+python -m pip install -e .[dev]
+```
+
+Load the local synthetic header seed into the configured SQLite database:
+
+```powershell
+python -m app.dev.load_synthetic_seed
+```
+
+Start the FastAPI app locally from `backend/`:
+
+```powershell
+python -m uvicorn app.main:app --reload
+```
