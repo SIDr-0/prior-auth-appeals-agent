@@ -7,9 +7,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.main import create_app
-from app.persistence.base import Base
 from app.persistence.database import get_db_session
-from app.persistence.synthetic_seed import build_synthetic_header_seed
+from app.persistence.dev_seed_loader import load_dev_synthetic_header_seed
 
 
 @pytest.fixture
@@ -28,19 +27,10 @@ def seeded_case_client() -> Iterator[TestClient]:
         cursor.close()
 
     test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    synthetic_seed = build_synthetic_header_seed()
-
-    Base.metadata.create_all(bind=engine)
-
-    with test_session() as session:
-        session.add_all(synthetic_seed.case_headers)
-        session.commit()
-
-        session.add_all(synthetic_seed.artifact_headers)
-        session.commit()
-
-        session.add_all(synthetic_seed.audit_events)
-        session.commit()
+    load_dev_synthetic_header_seed(
+        target_engine=engine,
+        session_factory=test_session,
+    )
 
     app = create_app()
 
@@ -109,3 +99,22 @@ def test_get_missing_case_detail_returns_404(seeded_case_client: TestClient) -> 
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Case not found"}
+
+
+def test_dev_seed_loader_populates_data_served_by_case_endpoints(
+    seeded_case_client: TestClient,
+) -> None:
+    cases_response = seeded_case_client.get("/cases")
+    child_case_response = seeded_case_client.get("/cases/case-appeal-001")
+
+    assert cases_response.status_code == 200
+    assert [case["case_id"] for case in cases_response.json()] == [
+        "case-appeal-001",
+        "case-prior-auth-001",
+    ]
+
+    assert child_case_response.status_code == 200
+    assert (
+        child_case_response.json()["parent_case_header"]["case_id"]
+        == "case-prior-auth-001"
+    )
