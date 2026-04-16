@@ -3,8 +3,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.domain.control_types import (
+    ActorType,
     ArtifactFamily,
     ArtifactLifecycleStatus,
+    AuditEventType,
     CaseWorkflowState,
     ReviewStatus,
     StopStateCategory,
@@ -24,8 +26,9 @@ class CaseHeader(BaseModel):
     parent_case_id: str | None = None
     case_type: CaseType
     workflow_family: WorkflowFamily
-    case_workflow_state: CaseWorkflowState
-    stop_state_category: StopStateCategory | None = None
+    case_state: CaseWorkflowState
+    stop_state: StopStateCategory | None = None
+    review_status: ReviewStatus
 
 
 class ArtifactHeader(BaseModel):
@@ -34,11 +37,27 @@ class ArtifactHeader(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     artifact_id: str
+    artifact_version_id: str
     case_id: str
     artifact_family: ArtifactFamily
     lifecycle_status: ArtifactLifecycleStatus
     review_status: ReviewStatus
+    created_by: ActorType
     version_number: int
+
+
+class AuditEvent(BaseModel):
+    """Internal audit event contract for case, artifact, and version traceability."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    audit_event_id: str
+    case_id: str
+    artifact_id: str | None = None
+    artifact_version_id: str | None = None
+    event_type: AuditEventType
+    actor_type: ActorType
+    payload: dict[str, object] | None = None
 
 
 class LumbarSpineMriIntakePayload(BaseModel):

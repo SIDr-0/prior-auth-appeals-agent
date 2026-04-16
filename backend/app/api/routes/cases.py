@@ -19,18 +19,21 @@ class CaseHeaderResponse(BaseModel):
     parent_case_id: str | None
     case_type: str
     workflow_family: str
-    case_workflow_state: str
-    stop_state_category: str | None
+    case_state: str
+    stop_state: str | None
+    review_status: str
 
 
 class ArtifactHeaderResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     artifact_id: str
+    artifact_version_id: str
     case_id: str
     artifact_family: str
     lifecycle_status: str
     review_status: str
+    created_by: str
     version_number: int
 
 
@@ -40,15 +43,30 @@ class AuditEventResponse(BaseModel):
     audit_event_id: str
     case_id: str
     artifact_id: str | None
+    artifact_version_id: str | None
     event_type: str
     actor_type: str
-    event_summary: str
+    payload: dict[str, object] | None
     created_at: datetime
+
+
+class LumbarSpineMriIntakePayloadResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    case_id: str
+    ordered_study_label: str
+    indication_summary: str
+    symptom_duration_summary: str
+    prior_conservative_therapy_summary: str
+    neurologic_deficit_present: bool
+    red_flag_indicator_summary: str
+    ordering_provider_specialty: str
 
 
 class CaseDetailResponse(BaseModel):
     case_header: CaseHeaderResponse
     parent_case_header: CaseHeaderResponse | None
+    intake_payload: LumbarSpineMriIntakePayloadResponse | None
     artifact_headers: list[ArtifactHeaderResponse]
     audit_events: list[AuditEventResponse]
 
@@ -78,6 +96,14 @@ def get_case(case_id: str, session: Session = Depends(get_db_session)) -> CaseDe
                 from_attributes=True,
             )
             if case_detail.parent_case_header is not None
+            else None
+        ),
+        intake_payload=(
+            LumbarSpineMriIntakePayloadResponse.model_validate(
+                case_detail.intake_payload,
+                from_attributes=True,
+            )
+            if case_detail.intake_payload is not None
             else None
         ),
         artifact_headers=[

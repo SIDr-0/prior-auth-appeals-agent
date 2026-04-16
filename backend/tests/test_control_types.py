@@ -1,6 +1,8 @@
 from app.domain.control_types import (
+    ActorType,
     ArtifactFamily,
     ArtifactLifecycleStatus,
+    AuditEventType,
     CaseWorkflowState,
     CriterionStatus,
     ReviewStatus,
@@ -31,6 +33,17 @@ def test_control_type_definitions_include_locked_values() -> None:
     assert ArtifactLifecycleStatus.BLOCKED == "blocked"
     assert ArtifactLifecycleStatus.SUPERSEDED == "superseded"
 
+    assert ReviewStatus.APPROVED == "approved"
+    assert ReviewStatus.CHANGES_REQUESTED == "changes_requested"
+
+    assert ActorType.SYSTEM == "system"
+    assert ActorType.REVIEWER == "reviewer"
+    assert ActorType.SEED_LOADER == "seed_loader"
+
+    assert AuditEventType.CASE_CREATED == "case_created"
+    assert AuditEventType.CASE_LINKED_TO_PARENT == "case_linked_to_parent"
+    assert AuditEventType.ARTIFACT_VERSION_CREATED == "artifact_version_created"
+
     assert StopStateCategory.TERMINAL_REFUSAL == "terminal_refusal"
     assert StopStateCategory.BLOCKED_NON_TERMINAL == "blocked_non_terminal"
     assert StopStateCategory.ESCALATION_REQUIRED == "escalation_required"
@@ -47,6 +60,7 @@ def test_control_type_concepts_remain_separate() -> None:
     assert WorkflowFamily is not CaseWorkflowState
     assert ArtifactFamily is not ArtifactLifecycleStatus
     assert ReviewStatus is not StopStateCategory
+    assert ActorType is not AuditEventType
     assert CriterionStatus is not ArtifactLifecycleStatus
 
 
@@ -54,3 +68,9 @@ def test_case_workflow_state_excludes_stop_style_values() -> None:
     values = {state.value for state in CaseWorkflowState}
 
     assert "stopped" not in values
+
+
+def test_audit_event_types_do_not_overlap_case_states() -> None:
+    assert {state.value for state in CaseWorkflowState}.isdisjoint(
+        {event_type.value for event_type in AuditEventType}
+    )

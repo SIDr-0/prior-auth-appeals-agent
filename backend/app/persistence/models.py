@@ -2,12 +2,25 @@ from enum import Enum as PyEnum
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Integer, String, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.control_types import (
+    ActorType,
     ArtifactFamily,
     ArtifactLifecycleStatus,
+    AuditEventType,
     CaseWorkflowState,
     ReviewStatus,
     StopStateCategory,
@@ -52,18 +65,39 @@ class CaseHeaderRecord(Base):
         control_vocab_enum(WorkflowFamily),
         nullable=False,
     )
-    case_workflow_state: Mapped[CaseWorkflowState] = mapped_column(
+    case_state: Mapped[CaseWorkflowState] = mapped_column(
         control_vocab_enum(CaseWorkflowState),
         nullable=False,
     )
-    stop_state_category: Mapped[StopStateCategory | None] = mapped_column(
+    stop_state: Mapped[StopStateCategory | None] = mapped_column(
         control_vocab_enum(StopStateCategory),
         nullable=True,
     )
+    review_status: Mapped[ReviewStatus] = mapped_column(
+        control_vocab_enum(ReviewStatus),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+    @property
+    def case_workflow_state(self) -> CaseWorkflowState:
+        """Backward-compatible alias for existing read paths."""
+
+        return self.case_state
+
+    @property
+    def stop_state_category(self) -> StopStateCategory | None:
+        """Backward-compatible alias for existing read paths."""
+
+        return self.stop_state
 
 
 class ArtifactHeaderRecord(Base):
-    """Persisted artifact control header without case workflow progression fields."""
+    """Persisted artifact header, separated from versioned control status."""
 
     __tablename__ = "artifact_headers"
 
@@ -76,6 +110,37 @@ class ArtifactHeaderRecord(Base):
         control_vocab_enum(ArtifactFamily),
         nullable=False,
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class ArtifactVersionRecord(Base):
+    """Versioned artifact control record for lifecycle, review, authorship, and supersession."""
+
+    __tablename__ = "artifact_versions"
+    __table_args__ = (
+        UniqueConstraint("artifact_id", "version_number", name="uq_artifact_versions_artifact_version"),
+        CheckConstraint("version_number >= 1", name="ck_artifact_versions_version_number_positive"),
+        CheckConstraint(
+            "supersedes_version_id IS NULL OR supersedes_version_id != artifact_version_id",
+            name="ck_artifact_versions_no_self_supersede",
+        ),
+    )
+
+    artifact_version_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    artifact_id: Mapped[str] = mapped_column(
+        ForeignKey("artifact_headers.artifact_id"),
+        nullable=False,
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     lifecycle_status: Mapped[ArtifactLifecycleStatus] = mapped_column(
         control_vocab_enum(ArtifactLifecycleStatus),
         nullable=False,
@@ -84,7 +149,24 @@ class ArtifactHeaderRecord(Base):
         control_vocab_enum(ReviewStatus),
         nullable=False,
     )
-    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by: Mapped[ActorType] = mapped_column(
+        control_vocab_enum(ActorType),
+        nullable=False,
+    )
+    supersedes_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("artifact_versions.artifact_version_id"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
 
 
 class AuditEventRecord(Base):
@@ -101,14 +183,33 @@ class AuditEventRecord(Base):
         ForeignKey("artifact_headers.artifact_id"),
         nullable=True,
     )
-    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    actor_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    event_summary: Mapped[str] = mapped_column(String(255), nullable=False)
+    artifact_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("artifact_versions.artifact_version_id"),
+        nullable=True,
+    )
+    event_type: Mapped[AuditEventType] = mapped_column(
+        control_vocab_enum(AuditEventType),
+        nullable=False,
+    )
+    actor_type: Mapped[ActorType] = mapped_column(
+        control_vocab_enum(ActorType),
+        nullable=False,
+    )
+    payload: Mapped[dict[str, object] | None] = mapped_column(JSON(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(),
         nullable=False,
         server_default=func.current_timestamp(),
     )
+
+    @property
+    def event_summary(self) -> str | None:
+        """Convenience summary for current read-only surfaces."""
+
+        if not self.payload:
+            return None
+        summary = self.payload.get("summary")
+        return summary if isinstance(summary, str) else None
 
 
 class LumbarSpineMriIntakeRecord(Base):

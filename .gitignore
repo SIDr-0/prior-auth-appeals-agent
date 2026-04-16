@@ -37,3 +37,8 @@ build/
 dist/
 *.egg-info/
 pip-wheel-metadata/
+
+# Backend test artifacts
+backend/tests/*.db
+backend/tests/*.db-journal
+backend/pytest-cache-files-*

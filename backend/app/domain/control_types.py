@@ -50,6 +50,24 @@ class ReviewStatus(StrEnum):
     CHANGES_REQUESTED = "changes_requested"
 
 
+class ActorType(StrEnum):
+    """Actor source for internal traceability and authored artifacts."""
+
+    SYSTEM = "system"
+    REVIEWER = "reviewer"
+    SEED_LOADER = "seed_loader"
+
+
+class AuditEventType(StrEnum):
+    """Explicit internal audit events, distinct from workflow state or review status."""
+
+    CASE_CREATED = "case_created"
+    CASE_LINKED_TO_PARENT = "case_linked_to_parent"
+    ARTIFACT_CREATED = "artifact_created"
+    ARTIFACT_VERSION_CREATED = "artifact_version_created"
+    REVIEW_STATUS_UPDATED = "review_status_updated"
+
+
 class StopStateCategory(StrEnum):
     """High-level stop semantics, not case progress or artifact lifecycle."""
 

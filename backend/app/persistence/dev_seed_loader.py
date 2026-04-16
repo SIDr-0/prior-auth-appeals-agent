@@ -14,6 +14,8 @@ class DevSeedLoadSummary:
 
     case_header_count: int
     artifact_header_count: int
+    artifact_version_count: int
+    intake_payload_count: int
     audit_event_count: int
 
 
@@ -21,7 +23,7 @@ def load_dev_synthetic_header_seed(
     target_engine: Engine | None = None,
     session_factory: sessionmaker[Session] | None = None,
 ) -> DevSeedLoadSummary:
-    """Reset the local schema and load the synthetic header seed for demo use."""
+    """Reset the local schema and load the synthetic control-backbone seed for demo use."""
 
     resolved_engine = target_engine or engine
     resolved_session_factory = session_factory or SessionLocal
@@ -37,11 +39,19 @@ def load_dev_synthetic_header_seed(
         session.add_all(synthetic_seed.artifact_headers)
         session.commit()
 
+        session.add_all(synthetic_seed.artifact_versions)
+        session.commit()
+
+        session.add_all(synthetic_seed.intake_payloads)
+        session.commit()
+
         session.add_all(synthetic_seed.audit_events)
         session.commit()
 
     return DevSeedLoadSummary(
         case_header_count=len(synthetic_seed.case_headers),
         artifact_header_count=len(synthetic_seed.artifact_headers),
+        artifact_version_count=len(synthetic_seed.artifact_versions),
+        intake_payload_count=len(synthetic_seed.intake_payloads),
         audit_event_count=len(synthetic_seed.audit_events),
     )

@@ -27,10 +27,7 @@ def seeded_case_client() -> Iterator[TestClient]:
         cursor.close()
 
     test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    load_dev_synthetic_header_seed(
-        target_engine=engine,
-        session_factory=test_session,
-    )
+    load_dev_synthetic_header_seed(target_engine=engine, session_factory=test_session)
 
     app = create_app()
 
@@ -53,45 +50,50 @@ def test_get_cases_returns_seeded_case_headers(seeded_case_client: TestClient) -
     response = seeded_case_client.get("/cases")
 
     assert response.status_code == 200
-    assert [case["case_id"] for case in response.json()] == [
-        "case-appeal-001",
-        "case-prior-auth-001",
-    ]
+    body = response.json()
+    assert [case["case_id"] for case in body] == ["case-appeal-001", "case-prior-auth-001"]
+    assert body[0]["workflow_family"] == "first_level_appeal_preparation"
+    assert body[1]["case_state"] == "prior_auth_ready_for_review"
 
 
-def test_get_parent_case_detail_returns_no_parent_case_header(seeded_case_client: TestClient) -> None:
+def test_get_parent_case_detail_returns_intake_and_latest_artifact_versions(
+    seeded_case_client: TestClient,
+) -> None:
     response = seeded_case_client.get("/cases/case-prior-auth-001")
 
     assert response.status_code == 200
     response_body = response.json()
     assert response_body["case_header"]["case_id"] == "case-prior-auth-001"
     assert response_body["parent_case_header"] is None
+    assert response_body["intake_payload"] is not None
     assert [artifact["artifact_id"] for artifact in response_body["artifact_headers"]] == [
         "artifact-extracted-evidence-001",
         "artifact-fact-package-001",
     ]
+    assert response_body["artifact_headers"][1]["artifact_version_id"] == "artifact-version-fact-package-001"
     assert [event["audit_event_id"] for event in response_body["audit_events"]] == [
         "audit-case-created-001",
-        "audit-artifact-linked-001",
+        "audit-artifact-version-created-001",
     ]
 
 
-def test_get_child_case_detail_returns_linked_parent_case_header(seeded_case_client: TestClient) -> None:
+def test_get_child_case_detail_returns_linked_parent_case_header(
+    seeded_case_client: TestClient,
+) -> None:
     response = seeded_case_client.get("/cases/case-appeal-001")
 
     assert response.status_code == 200
     response_body = response.json()
     assert response_body["case_header"]["case_id"] == "case-appeal-001"
+    assert response_body["case_header"]["workflow_family"] == "first_level_appeal_preparation"
     assert response_body["parent_case_header"] is not None
     assert response_body["parent_case_header"]["case_id"] == "case-prior-auth-001"
+    assert response_body["intake_payload"] is None
     assert [artifact["artifact_id"] for artifact in response_body["artifact_headers"]] == [
         "artifact-appeal-draft-001",
         "artifact-denial-classification-001",
     ]
-    assert [event["audit_event_id"] for event in response_body["audit_events"]] == [
-        "audit-appeal-created-001",
-        "audit-appeal-draft-linked-001",
-    ]
+    assert response_body["audit_events"][1]["artifact_version_id"] == "artifact-version-appeal-draft-001"
 
 
 def test_get_missing_case_detail_returns_404(seeded_case_client: TestClient) -> None:
@@ -99,22 +101,3 @@ def test_get_missing_case_detail_returns_404(seeded_case_client: TestClient) -> 
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Case not found"}
-
-
-def test_dev_seed_loader_populates_data_served_by_case_endpoints(
-    seeded_case_client: TestClient,
-) -> None:
-    cases_response = seeded_case_client.get("/cases")
-    child_case_response = seeded_case_client.get("/cases/case-appeal-001")
-
-    assert cases_response.status_code == 200
-    assert [case["case_id"] for case in cases_response.json()] == [
-        "case-appeal-001",
-        "case-prior-auth-001",
-    ]
-
-    assert child_case_response.status_code == 200
-    assert (
-        child_case_response.json()["parent_case_header"]["case_id"]
-        == "case-prior-auth-001"
-    )
