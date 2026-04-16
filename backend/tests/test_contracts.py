@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.domain.contracts import ArtifactHeader, CaseHeader
+from app.domain.contracts import ArtifactHeader, CaseHeader, LumbarSpineMriIntakePayload
 from app.domain.control_types import (
     ArtifactFamily,
     ArtifactLifecycleStatus,
@@ -89,3 +89,18 @@ def test_case_header_supports_optional_parent_case_id() -> None:
     )
 
     assert case_header.parent_case_id == "case-parent-001"
+
+
+def test_lumbar_spine_mri_intake_payload_accepts_structured_synthetic_fields() -> None:
+    intake_payload = LumbarSpineMriIntakePayload(
+        ordered_study_label="MRI lumbar spine without contrast",
+        indication_summary="Persistent low back pain with left leg radicular symptoms.",
+        symptom_duration_summary="Symptoms ongoing for 8 weeks despite rest and activity change.",
+        prior_conservative_therapy_summary="Completed home exercise program and supervised physical therapy trial.",
+        neurologic_deficit_present=False,
+        red_flag_indicator_summary="No cauda equina symptoms or constitutional red-flag features reported.",
+        ordering_provider_specialty="physical_medicine_and_rehabilitation",
+    )
+
+    assert intake_payload.ordered_study_label == "MRI lumbar spine without contrast"
+    assert intake_payload.neurologic_deficit_present is False

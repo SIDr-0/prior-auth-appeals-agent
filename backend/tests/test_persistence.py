@@ -19,6 +19,7 @@ from app.persistence.models import (
     ArtifactHeaderRecord,
     AuditEventRecord,
     CaseHeaderRecord,
+    LumbarSpineMriIntakeRecord,
 )
 from app.persistence.synthetic_seed import build_synthetic_header_seed
 
@@ -493,3 +494,101 @@ def test_synthetic_header_seed_inserts_cleanly_into_sqlite_schema() -> None:
             "artifact-fact-package-001",
             "artifact-appeal-draft-001",
         }
+
+
+def test_persistence_supports_lumbar_spine_mri_intake_payload_linked_to_case() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-intake-001",
+                parent_case_id=None,
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
+                stop_state_category=None,
+            )
+        )
+        session.commit()
+
+        session.add(
+            LumbarSpineMriIntakeRecord(
+                case_id="case-intake-001",
+                ordered_study_label="MRI lumbar spine without contrast",
+                indication_summary="Progressive low back pain with unilateral radicular symptoms.",
+                symptom_duration_summary="Symptoms present for 6 weeks.",
+                prior_conservative_therapy_summary="Trialed NSAID therapy and physical therapy without sufficient improvement.",
+                neurologic_deficit_present=True,
+                red_flag_indicator_summary="No bowel or bladder dysfunction reported.",
+                ordering_provider_specialty="orthopedic_spine",
+            )
+        )
+        session.commit()
+
+    with test_session() as session:
+        intake_payload = session.scalar(
+            select(LumbarSpineMriIntakeRecord).where(
+                LumbarSpineMriIntakeRecord.case_id == "case-intake-001"
+            )
+        )
+
+        assert intake_payload is not None
+        assert intake_payload.case_id == "case-intake-001"
+        assert intake_payload.neurologic_deficit_present is True
+        assert intake_payload.ordering_provider_specialty == "orthopedic_spine"
+
+
+def test_persistence_rejects_multiple_lumbar_spine_mri_intake_payloads_for_one_case() -> None:
+    database_url = "sqlite:///:memory:"
+    engine = create_engine_from_url(database_url)
+    test_session = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    Base.metadata.create_all(bind=engine)
+
+    with test_session() as session:
+        session.add(
+            CaseHeaderRecord(
+                case_id="case-intake-unique-001",
+                parent_case_id=None,
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_workflow_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
+                stop_state_category=None,
+            )
+        )
+        session.commit()
+
+        session.add(
+            LumbarSpineMriIntakeRecord(
+                case_id="case-intake-unique-001",
+                ordered_study_label="MRI lumbar spine without contrast",
+                indication_summary="Low back pain with radicular symptoms.",
+                symptom_duration_summary="Symptoms present for 4 weeks.",
+                prior_conservative_therapy_summary="Completed analgesic and stretching trial.",
+                neurologic_deficit_present=False,
+                red_flag_indicator_summary="No high-risk red-flag symptoms identified.",
+                ordering_provider_specialty="family_medicine",
+            )
+        )
+        session.commit()
+
+        session.add(
+            LumbarSpineMriIntakeRecord(
+                case_id="case-intake-unique-001",
+                ordered_study_label="MRI lumbar spine with and without contrast",
+                indication_summary="Worsening pain after conservative therapy failure.",
+                symptom_duration_summary="Symptoms present for 10 weeks.",
+                prior_conservative_therapy_summary="Completed physical therapy and medication trial.",
+                neurologic_deficit_present=False,
+                red_flag_indicator_summary="No red-flag symptoms documented.",
+                ordering_provider_specialty="pain_medicine",
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            session.commit()

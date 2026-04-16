@@ -39,3 +39,17 @@ class ArtifactHeader(BaseModel):
     lifecycle_status: ArtifactLifecycleStatus
     review_status: ReviewStatus
     version_number: int
+
+
+class LumbarSpineMriIntakePayload(BaseModel):
+    """Structured synthetic intake payload for Phase 1 lumbar spine MRI cases."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ordered_study_label: str
+    indication_summary: str
+    symptom_duration_summary: str
+    prior_conservative_therapy_summary: str
+    neurologic_deficit_present: bool
+    red_flag_indicator_summary: str
+    ordering_provider_specialty: str

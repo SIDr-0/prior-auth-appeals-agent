@@ -2,7 +2,7 @@ from enum import Enum as PyEnum
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.control_types import (
@@ -109,3 +109,21 @@ class AuditEventRecord(Base):
         nullable=False,
         server_default=func.current_timestamp(),
     )
+
+
+class LumbarSpineMriIntakeRecord(Base):
+    """Structured Phase 1 intake payload stored separately from control headers."""
+
+    __tablename__ = "lumbar_spine_mri_intake_payloads"
+
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        primary_key=True,
+    )
+    ordered_study_label: Mapped[str] = mapped_column(String(128), nullable=False)
+    indication_summary: Mapped[str] = mapped_column(String(255), nullable=False)
+    symptom_duration_summary: Mapped[str] = mapped_column(String(255), nullable=False)
+    prior_conservative_therapy_summary: Mapped[str] = mapped_column(String(255), nullable=False)
+    neurologic_deficit_present: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    red_flag_indicator_summary: Mapped[str] = mapped_column(String(255), nullable=False)
+    ordering_provider_specialty: Mapped[str] = mapped_column(String(128), nullable=False)
