@@ -8,7 +8,10 @@ from app.domain.control_types import (
     ArtifactLifecycleStatus,
     AuditEventType,
     CaseWorkflowState,
+    CriterionStatus,
+    EvidenceType,
     ReviewStatus,
+    SourceDocumentType,
     StopStateCategory,
     WorkflowFamily,
 )
@@ -58,6 +61,72 @@ class AuditEvent(BaseModel):
     event_type: AuditEventType
     actor_type: ActorType
     payload: dict[str, object] | None = None
+
+
+class SourceDocumentSummary(BaseModel):
+    """Bounded read model for passive source documents."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_document_id: str
+    case_id: str
+    document_type: SourceDocumentType
+    title: str
+    document_date: str | None = None
+    content_summary: str
+
+
+class PolicyCriterionSummary(BaseModel):
+    """Ordered policy criterion definition for one case-bound policy snapshot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    policy_criterion_id: str
+    criterion_order: int
+    criterion_key: str
+    description: str
+
+
+class PolicySnapshotSummary(BaseModel):
+    """Bounded policy snapshot summary used by one case."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    policy_snapshot_id: str
+    case_id: str
+    policy_identifier: str
+    title: str
+    policy_version: str | None = None
+    effective_date: str | None = None
+    criteria: list[PolicyCriterionSummary]
+
+
+class EvidenceLedgerEntrySummary(BaseModel):
+    """Bounded evidence ledger entry with explicit source provenance."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_ledger_entry_id: str
+    case_id: str
+    source_document_id: str
+    evidence_type: EvidenceType
+    fact_text: str
+    provenance_locator: str
+    is_verified: bool
+
+
+class CaseCriterionAssessmentSummary(BaseModel):
+    """Structured criterion-level internal evaluation with linked evidence ids."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    case_criterion_assessment_id: str
+    case_id: str
+    policy_criterion_id: str
+    criterion_status: CriterionStatus
+    rationale_summary: str
+    requires_escalation: bool
+    evidence_ledger_entry_ids: list[str]
 
 
 class LumbarSpineMriIntakePayload(BaseModel):

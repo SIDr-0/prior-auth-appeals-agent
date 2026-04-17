@@ -3,10 +3,14 @@ from sqlalchemy.orm import sessionmaker
 from app.persistence.base import Base
 from app.persistence.database import create_engine_from_url
 from app.persistence.queries import (
+    get_policy_snapshot_for_case,
     get_case_header_by_id,
+    list_case_criterion_assessments_for_case,
     list_artifact_headers_for_case,
     list_audit_events_for_case,
     list_case_headers,
+    list_evidence_ledger_entries_for_case,
+    list_source_documents_for_case,
 )
 from app.persistence.synthetic_seed import build_synthetic_header_seed
 
@@ -27,6 +31,18 @@ def test_read_only_queries_work_against_synthetic_seed() -> None:
         session.commit()
         session.add_all(synthetic_seed.intake_payloads)
         session.commit()
+        session.add_all(synthetic_seed.source_documents)
+        session.commit()
+        session.add_all(synthetic_seed.policy_snapshots)
+        session.commit()
+        session.add_all(synthetic_seed.policy_criteria)
+        session.commit()
+        session.add_all(synthetic_seed.evidence_ledger_entries)
+        session.commit()
+        session.add_all(synthetic_seed.case_criterion_assessments)
+        session.commit()
+        session.add_all(synthetic_seed.criterion_assessment_evidence_links)
+        session.commit()
         session.add_all(synthetic_seed.audit_events)
         session.commit()
 
@@ -38,6 +54,10 @@ def test_read_only_queries_work_against_synthetic_seed() -> None:
         child_artifacts = list_artifact_headers_for_case(session, "case-appeal-001")
         parent_audits = list_audit_events_for_case(session, "case-prior-auth-001")
         child_audits = list_audit_events_for_case(session, "case-appeal-001")
+        parent_documents = list_source_documents_for_case(session, "case-prior-auth-001")
+        child_policy = get_policy_snapshot_for_case(session, "case-appeal-001")
+        parent_evidence = list_evidence_ledger_entries_for_case(session, "case-prior-auth-001")
+        child_assessments = list_case_criterion_assessments_for_case(session, "case-appeal-001")
 
         assert [case.case_id for case in case_headers] == ["case-appeal-001", "case-prior-auth-001"]
         assert parent_case is not None
@@ -58,3 +78,15 @@ def test_read_only_queries_work_against_synthetic_seed() -> None:
             "audit-artifact-version-created-001",
         ]
         assert child_audits[1].artifact_version_id == "artifact-version-appeal-draft-001"
+        assert parent_documents[0].source_document_id == "source-document-prior-therapy-001"
+        assert child_policy is not None
+        assert [criterion.criterion_key for criterion in child_policy.criteria] == [
+            "denial_basis_addressed",
+            "clinical_need_restated",
+            "remaining_gap_resolution",
+        ]
+        assert {entry.evidence_ledger_entry_id for entry in parent_evidence} == {
+            "evidence-prior-duration-001",
+            "evidence-prior-therapy-001",
+        }
+        assert child_assessments[2].evidence_ledger_entry_ids == ["evidence-appeal-denial-001"]

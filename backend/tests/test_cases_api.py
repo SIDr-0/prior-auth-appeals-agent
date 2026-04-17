@@ -75,6 +75,16 @@ def test_get_parent_case_detail_returns_intake_and_latest_artifact_versions(
         "audit-case-created-001",
         "audit-artifact-version-created-001",
     ]
+    assert [document["source_document_id"] for document in response_body["source_documents"]] == [
+        "source-document-prior-therapy-001",
+        "source-document-prior-order-001",
+    ]
+    assert response_body["policy_snapshot"]["policy_snapshot_id"] == "policy-snapshot-prior-auth-001"
+    assert [assessment["criterion_status"] for assessment in response_body["criterion_assessments"]] == [
+        "satisfied",
+        "satisfied",
+        "missing_evidence",
+    ]
 
 
 def test_get_child_case_detail_returns_linked_parent_case_header(
@@ -94,6 +104,10 @@ def test_get_child_case_detail_returns_linked_parent_case_header(
         "artifact-denial-classification-001",
     ]
     assert response_body["audit_events"][1]["artifact_version_id"] == "artifact-version-appeal-draft-001"
+    assert response_body["source_documents"][0]["document_type"] == "denial_notice"
+    assert response_body["policy_snapshot"]["policy_snapshot_id"] == "policy-snapshot-appeal-001"
+    assert response_body["criterion_assessments"][2]["criterion_status"] == "unresolved"
+    assert response_body["criterion_assessments"][2]["requires_escalation"] is True
 
 
 def test_get_missing_case_detail_returns_404(seeded_case_client: TestClient) -> None:

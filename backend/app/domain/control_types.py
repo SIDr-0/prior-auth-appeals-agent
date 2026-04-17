@@ -68,6 +68,27 @@ class AuditEventType(StrEnum):
     REVIEW_STATUS_UPDATED = "review_status_updated"
 
 
+class SourceDocumentType(StrEnum):
+    """Passive inbound or internal reference document classes for synthetic case truth."""
+
+    ORDER_NOTE = "order_note"
+    CLINIC_NOTE = "clinic_note"
+    THERAPY_NOTE = "therapy_note"
+    DENIAL_NOTICE = "denial_notice"
+    INTERNAL_POLICY_REFERENCE = "internal_policy_reference"
+
+
+class EvidenceType(StrEnum):
+    """Bounded evidence ledger categories for policy criterion support."""
+
+    SYMPTOM_DURATION = "symptom_duration"
+    CONSERVATIVE_THERAPY = "conservative_therapy"
+    RADICULAR_SYMPTOMS = "radicular_symptoms"
+    NEUROLOGIC_DEFICIT = "neurologic_deficit"
+    DENIAL_RATIONALE = "denial_rationale"
+    MEDICAL_NECESSITY = "medical_necessity"
+
+
 class StopStateCategory(StrEnum):
     """High-level stop semantics, not case progress or artifact lifecycle."""
 

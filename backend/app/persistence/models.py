@@ -1,6 +1,6 @@
 from enum import Enum as PyEnum
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
@@ -22,7 +22,10 @@ from app.domain.control_types import (
     ArtifactLifecycleStatus,
     AuditEventType,
     CaseWorkflowState,
+    CriterionStatus,
+    EvidenceType,
     ReviewStatus,
+    SourceDocumentType,
     StopStateCategory,
     WorkflowFamily,
 )
@@ -228,3 +231,171 @@ class LumbarSpineMriIntakeRecord(Base):
     neurologic_deficit_present: Mapped[bool] = mapped_column(Boolean, nullable=False)
     red_flag_indicator_summary: Mapped[str] = mapped_column(String(255), nullable=False)
     ordering_provider_specialty: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
+class SourceDocumentRecord(Base):
+    """Passive inbound or internal reference document stored separately from evidence claims."""
+
+    __tablename__ = "source_documents"
+
+    source_document_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=False,
+    )
+    document_type: Mapped[SourceDocumentType] = mapped_column(
+        control_vocab_enum(SourceDocumentType),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    synthetic_identifier: Mapped[str] = mapped_column(String(128), nullable=False)
+    document_date: Mapped[date | None] = mapped_column(nullable=True)
+    body_text: Mapped[str | None] = mapped_column(String(4000), nullable=True)
+    content_payload: Mapped[dict[str, object] | None] = mapped_column(JSON(), nullable=True)
+    provenance_metadata: Mapped[dict[str, object]] = mapped_column(JSON(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class PolicySnapshotRecord(Base):
+    """Case-bound synthetic policy snapshot limited to the Phase 1 lumbar MRI case type."""
+
+    __tablename__ = "policy_snapshots"
+    __table_args__ = (
+        CheckConstraint(
+            f"case_type = '{PHASE_1_CASE_TYPE}'",
+            name="ck_policy_snapshots_case_type_phase_1",
+        ),
+    )
+
+    policy_snapshot_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=False,
+        unique=True,
+    )
+    case_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    policy_identifier: Mapped[str] = mapped_column(String(128), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    policy_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    effective_date: Mapped[date | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class PolicyCriterionRecord(Base):
+    """Ordered synthetic policy criteria attached to one case-bound policy snapshot."""
+
+    __tablename__ = "policy_criteria"
+    __table_args__ = (
+        UniqueConstraint("policy_snapshot_id", "criterion_order", name="uq_policy_criteria_snapshot_order"),
+        UniqueConstraint("policy_snapshot_id", "criterion_key", name="uq_policy_criteria_snapshot_key"),
+        CheckConstraint("criterion_order >= 1", name="ck_policy_criteria_order_positive"),
+    )
+
+    policy_criterion_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    policy_snapshot_id: Mapped[str] = mapped_column(
+        ForeignKey("policy_snapshots.policy_snapshot_id"),
+        nullable=False,
+    )
+    criterion_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    criterion_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str] = mapped_column(String(512), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class EvidenceLedgerEntryRecord(Base):
+    """Verified or bounded extracted evidence with explicit source provenance."""
+
+    __tablename__ = "evidence_ledger_entries"
+
+    evidence_ledger_entry_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=False,
+    )
+    source_document_id: Mapped[str] = mapped_column(
+        ForeignKey("source_documents.source_document_id"),
+        nullable=False,
+    )
+    evidence_type: Mapped[EvidenceType] = mapped_column(
+        control_vocab_enum(EvidenceType),
+        nullable=False,
+    )
+    fact_text: Mapped[str] = mapped_column(String(512), nullable=False)
+    normalized_value: Mapped[dict[str, object] | None] = mapped_column(JSON(), nullable=True)
+    provenance_locator: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class CaseCriterionAssessmentRecord(Base):
+    """Deterministic criterion-level case evaluation, separate from policy and evidence facts."""
+
+    __tablename__ = "case_criterion_assessments"
+    __table_args__ = (
+        UniqueConstraint("case_id", "policy_criterion_id", name="uq_case_criterion_assessments_case_criterion"),
+    )
+
+    case_criterion_assessment_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=False,
+    )
+    policy_criterion_id: Mapped[str] = mapped_column(
+        ForeignKey("policy_criteria.policy_criterion_id"),
+        nullable=False,
+    )
+    criterion_status: Mapped[CriterionStatus] = mapped_column(
+        control_vocab_enum(CriterionStatus),
+        nullable=False,
+    )
+    rationale_summary: Mapped[str] = mapped_column(String(512), nullable=False)
+    requires_escalation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class CriterionAssessmentEvidenceLinkRecord(Base):
+    """Explicit linkage from one criterion assessment to one supporting evidence ledger entry."""
+
+    __tablename__ = "criterion_assessment_evidence_links"
+    __table_args__ = (
+        UniqueConstraint(
+            "case_criterion_assessment_id",
+            "evidence_ledger_entry_id",
+            name="uq_criterion_assessment_evidence_links",
+        ),
+    )
+
+    criterion_assessment_evidence_link_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    case_criterion_assessment_id: Mapped[str] = mapped_column(
+        ForeignKey("case_criterion_assessments.case_criterion_assessment_id"),
+        nullable=False,
+    )
+    evidence_ledger_entry_id: Mapped[str] = mapped_column(
+        ForeignKey("evidence_ledger_entries.evidence_ledger_entry_id"),
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )

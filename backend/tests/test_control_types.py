@@ -5,7 +5,9 @@ from app.domain.control_types import (
     AuditEventType,
     CaseWorkflowState,
     CriterionStatus,
+    EvidenceType,
     ReviewStatus,
+    SourceDocumentType,
     StopStateCategory,
     WorkflowFamily,
 )
@@ -44,6 +46,12 @@ def test_control_type_definitions_include_locked_values() -> None:
     assert AuditEventType.CASE_LINKED_TO_PARENT == "case_linked_to_parent"
     assert AuditEventType.ARTIFACT_VERSION_CREATED == "artifact_version_created"
 
+    assert SourceDocumentType.ORDER_NOTE == "order_note"
+    assert SourceDocumentType.DENIAL_NOTICE == "denial_notice"
+
+    assert EvidenceType.SYMPTOM_DURATION == "symptom_duration"
+    assert EvidenceType.DENIAL_RATIONALE == "denial_rationale"
+
     assert StopStateCategory.TERMINAL_REFUSAL == "terminal_refusal"
     assert StopStateCategory.BLOCKED_NON_TERMINAL == "blocked_non_terminal"
     assert StopStateCategory.ESCALATION_REQUIRED == "escalation_required"
@@ -61,6 +69,7 @@ def test_control_type_concepts_remain_separate() -> None:
     assert ArtifactFamily is not ArtifactLifecycleStatus
     assert ReviewStatus is not StopStateCategory
     assert ActorType is not AuditEventType
+    assert SourceDocumentType is not EvidenceType
     assert CriterionStatus is not ArtifactLifecycleStatus
 
 

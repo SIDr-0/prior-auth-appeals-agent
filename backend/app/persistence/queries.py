@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
@@ -8,7 +9,13 @@ from app.persistence.models import (
     ArtifactVersionRecord,
     AuditEventRecord,
     CaseHeaderRecord,
+    CaseCriterionAssessmentRecord,
+    CriterionAssessmentEvidenceLinkRecord,
+    EvidenceLedgerEntryRecord,
     LumbarSpineMriIntakeRecord,
+    PolicyCriterionRecord,
+    PolicySnapshotRecord,
+    SourceDocumentRecord,
 )
 
 
@@ -24,6 +31,77 @@ class ArtifactListItem:
     review_status: str
     created_by: str
     version_number: int
+
+
+@dataclass(frozen=True)
+class SourceDocumentListItem:
+    """Bounded source document summary for read-only case detail views."""
+
+    source_document_id: str
+    case_id: str
+    document_type: str
+    title: str
+    document_date: date | None
+    content_summary: str
+
+
+@dataclass(frozen=True)
+class PolicyCriterionListItem:
+    """Ordered policy criterion summary."""
+
+    policy_criterion_id: str
+    criterion_order: int
+    criterion_key: str
+    description: str
+
+
+@dataclass(frozen=True)
+class PolicySnapshotItem:
+    """Case-bound policy snapshot with ordered criteria."""
+
+    policy_snapshot_id: str
+    case_id: str
+    policy_identifier: str
+    title: str
+    policy_version: str | None
+    effective_date: date | None
+    criteria: list[PolicyCriterionListItem]
+
+
+@dataclass(frozen=True)
+class EvidenceLedgerListItem:
+    """Read-only evidence ledger summary with explicit source provenance."""
+
+    evidence_ledger_entry_id: str
+    case_id: str
+    source_document_id: str
+    evidence_type: str
+    fact_text: str
+    provenance_locator: str
+    is_verified: bool
+
+
+@dataclass(frozen=True)
+class CaseCriterionAssessmentListItem:
+    """Criterion assessment summary with linked evidence ids."""
+
+    case_criterion_assessment_id: str
+    case_id: str
+    policy_criterion_id: str
+    criterion_status: str
+    rationale_summary: str
+    requires_escalation: bool
+    evidence_ledger_entry_ids: list[str]
+
+
+def _source_document_content_summary(source_document: SourceDocumentRecord) -> str:
+    if source_document.content_payload:
+        summary = source_document.content_payload.get("summary")
+        if isinstance(summary, str):
+            return summary
+    if source_document.body_text:
+        return source_document.body_text[:200]
+    return source_document.title
 
 
 def list_case_headers(session: Session) -> list[CaseHeaderRecord]:
@@ -80,6 +158,148 @@ def list_audit_events_for_case(session: Session, case_id: str) -> list[AuditEven
         .where(AuditEventRecord.case_id == case_id)
         .order_by(AuditEventRecord.created_at.asc(), AuditEventRecord.audit_event_id.asc())
     ).all()
+
+
+def list_source_documents_for_case(session: Session, case_id: str) -> list[SourceDocumentListItem]:
+    """Return bounded source document summaries in stable document-date order."""
+
+    documents = session.scalars(
+        select(SourceDocumentRecord)
+        .where(SourceDocumentRecord.case_id == case_id)
+        .order_by(SourceDocumentRecord.document_date.asc(), SourceDocumentRecord.source_document_id.asc())
+    ).all()
+    return [
+        SourceDocumentListItem(
+            source_document_id=document.source_document_id,
+            case_id=document.case_id,
+            document_type=document.document_type,
+            title=document.title,
+            document_date=document.document_date,
+            content_summary=_source_document_content_summary(document),
+        )
+        for document in documents
+    ]
+
+
+def get_policy_snapshot_for_case(session: Session, case_id: str) -> PolicySnapshotItem | None:
+    """Return one case-bound policy snapshot with ordered criteria, if present."""
+
+    snapshot = session.scalar(
+        select(PolicySnapshotRecord).where(PolicySnapshotRecord.case_id == case_id)
+    )
+    if snapshot is None:
+        return None
+
+    criteria = session.scalars(
+        select(PolicyCriterionRecord)
+        .where(PolicyCriterionRecord.policy_snapshot_id == snapshot.policy_snapshot_id)
+        .order_by(PolicyCriterionRecord.criterion_order.asc(), PolicyCriterionRecord.policy_criterion_id.asc())
+    ).all()
+
+    return PolicySnapshotItem(
+        policy_snapshot_id=snapshot.policy_snapshot_id,
+        case_id=snapshot.case_id,
+        policy_identifier=snapshot.policy_identifier,
+        title=snapshot.title,
+        policy_version=snapshot.policy_version,
+        effective_date=snapshot.effective_date,
+        criteria=[
+            PolicyCriterionListItem(
+                policy_criterion_id=criterion.policy_criterion_id,
+                criterion_order=criterion.criterion_order,
+                criterion_key=criterion.criterion_key,
+                description=criterion.description,
+            )
+            for criterion in criteria
+        ],
+    )
+
+
+def list_evidence_ledger_entries_for_case(
+    session: Session,
+    case_id: str,
+) -> list[EvidenceLedgerListItem]:
+    """Return evidence ledger entries in stable order for one case."""
+
+    rows = session.scalars(
+        select(EvidenceLedgerEntryRecord)
+        .where(EvidenceLedgerEntryRecord.case_id == case_id)
+        .order_by(
+            EvidenceLedgerEntryRecord.source_document_id.asc(),
+            EvidenceLedgerEntryRecord.evidence_ledger_entry_id.asc(),
+        )
+    ).all()
+    return [
+        EvidenceLedgerListItem(
+            evidence_ledger_entry_id=row.evidence_ledger_entry_id,
+            case_id=row.case_id,
+            source_document_id=row.source_document_id,
+            evidence_type=row.evidence_type,
+            fact_text=row.fact_text,
+            provenance_locator=row.provenance_locator,
+            is_verified=row.is_verified,
+        )
+        for row in rows
+    ]
+
+
+def list_case_criterion_assessments_for_case(
+    session: Session,
+    case_id: str,
+) -> list[CaseCriterionAssessmentListItem]:
+    """Return criterion assessments with linked evidence ids in criterion order."""
+
+    assessment_rows = session.execute(
+        select(
+            CaseCriterionAssessmentRecord.case_criterion_assessment_id,
+            CaseCriterionAssessmentRecord.case_id,
+            CaseCriterionAssessmentRecord.policy_criterion_id,
+            CaseCriterionAssessmentRecord.criterion_status,
+            CaseCriterionAssessmentRecord.rationale_summary,
+            CaseCriterionAssessmentRecord.requires_escalation,
+            PolicyCriterionRecord.criterion_order,
+        )
+        .join(
+            PolicyCriterionRecord,
+            PolicyCriterionRecord.policy_criterion_id == CaseCriterionAssessmentRecord.policy_criterion_id,
+        )
+        .where(CaseCriterionAssessmentRecord.case_id == case_id)
+        .order_by(PolicyCriterionRecord.criterion_order.asc(), CaseCriterionAssessmentRecord.case_criterion_assessment_id.asc())
+    ).all()
+    links = session.execute(
+        select(
+            CriterionAssessmentEvidenceLinkRecord.case_criterion_assessment_id,
+            CriterionAssessmentEvidenceLinkRecord.evidence_ledger_entry_id,
+        )
+        .join(
+            CaseCriterionAssessmentRecord,
+            CaseCriterionAssessmentRecord.case_criterion_assessment_id
+            == CriterionAssessmentEvidenceLinkRecord.case_criterion_assessment_id,
+        )
+        .where(CaseCriterionAssessmentRecord.case_id == case_id)
+        .order_by(CriterionAssessmentEvidenceLinkRecord.evidence_ledger_entry_id.asc())
+    ).all()
+    evidence_ids_by_assessment: dict[str, list[str]] = {}
+    for link in links:
+        evidence_ids_by_assessment.setdefault(link.case_criterion_assessment_id, []).append(
+            link.evidence_ledger_entry_id
+        )
+
+    return [
+        CaseCriterionAssessmentListItem(
+            case_criterion_assessment_id=row.case_criterion_assessment_id,
+            case_id=row.case_id,
+            policy_criterion_id=row.policy_criterion_id,
+            criterion_status=row.criterion_status,
+            rationale_summary=row.rationale_summary,
+            requires_escalation=row.requires_escalation,
+            evidence_ledger_entry_ids=evidence_ids_by_assessment.get(
+                row.case_criterion_assessment_id,
+                [],
+            ),
+        )
+        for row in assessment_rows
+    ]
 
 
 def get_lumbar_spine_mri_intake_payload_for_case(

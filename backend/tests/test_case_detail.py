@@ -22,6 +22,18 @@ def test_case_detail_assembler_returns_seeded_control_backbone() -> None:
         session.commit()
         session.add_all(synthetic_seed.intake_payloads)
         session.commit()
+        session.add_all(synthetic_seed.source_documents)
+        session.commit()
+        session.add_all(synthetic_seed.policy_snapshots)
+        session.commit()
+        session.add_all(synthetic_seed.policy_criteria)
+        session.commit()
+        session.add_all(synthetic_seed.evidence_ledger_entries)
+        session.commit()
+        session.add_all(synthetic_seed.case_criterion_assessments)
+        session.commit()
+        session.add_all(synthetic_seed.criterion_assessment_evidence_links)
+        session.commit()
         session.add_all(synthetic_seed.audit_events)
         session.commit()
 
@@ -43,6 +55,11 @@ def test_case_detail_assembler_returns_seeded_control_backbone() -> None:
             "audit-case-created-001",
             "audit-artifact-version-created-001",
         ]
+        assert len(parent_detail.source_documents) == 2
+        assert parent_detail.policy_snapshot is not None
+        assert len(parent_detail.policy_snapshot.criteria) == 3
+        assert len(parent_detail.evidence_ledger_entries) == 2
+        assert parent_detail.criterion_assessments[2].criterion_status == "missing_evidence"
 
         assert child_detail is not None
         assert child_detail.parent_case_header is not None
@@ -53,5 +70,8 @@ def test_case_detail_assembler_returns_seeded_control_backbone() -> None:
             "artifact-denial-classification-001",
         ]
         assert child_detail.audit_events[1].artifact_version_id == "artifact-version-appeal-draft-001"
+        assert child_detail.source_documents[0].source_document_id == "source-document-appeal-denial-001"
+        assert child_detail.policy_snapshot is not None
+        assert child_detail.criterion_assessments[2].requires_escalation is True
 
         assert missing_detail is None

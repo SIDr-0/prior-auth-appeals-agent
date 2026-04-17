@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -63,12 +63,72 @@ class LumbarSpineMriIntakePayloadResponse(BaseModel):
     ordering_provider_specialty: str
 
 
+class SourceDocumentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    source_document_id: str
+    case_id: str
+    document_type: str
+    title: str
+    document_date: date | None
+    content_summary: str
+
+
+class PolicyCriterionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    policy_criterion_id: str
+    criterion_order: int
+    criterion_key: str
+    description: str
+
+
+class PolicySnapshotResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    policy_snapshot_id: str
+    case_id: str
+    policy_identifier: str
+    title: str
+    policy_version: str | None
+    effective_date: date | None
+    criteria: list[PolicyCriterionResponse]
+
+
+class EvidenceLedgerEntryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    evidence_ledger_entry_id: str
+    case_id: str
+    source_document_id: str
+    evidence_type: str
+    fact_text: str
+    provenance_locator: str
+    is_verified: bool
+
+
+class CaseCriterionAssessmentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    case_criterion_assessment_id: str
+    case_id: str
+    policy_criterion_id: str
+    criterion_status: str
+    rationale_summary: str
+    requires_escalation: bool
+    evidence_ledger_entry_ids: list[str]
+
+
 class CaseDetailResponse(BaseModel):
     case_header: CaseHeaderResponse
     parent_case_header: CaseHeaderResponse | None
     intake_payload: LumbarSpineMriIntakePayloadResponse | None
     artifact_headers: list[ArtifactHeaderResponse]
     audit_events: list[AuditEventResponse]
+    source_documents: list[SourceDocumentResponse]
+    policy_snapshot: PolicySnapshotResponse | None
+    evidence_ledger_entries: list[EvidenceLedgerEntryResponse]
+    criterion_assessments: list[CaseCriterionAssessmentResponse]
 
 
 @router.get("/cases", response_model=list[CaseHeaderResponse])
@@ -113,5 +173,25 @@ def get_case(case_id: str, session: Session = Depends(get_db_session)) -> CaseDe
         audit_events=[
             AuditEventResponse.model_validate(audit_event, from_attributes=True)
             for audit_event in case_detail.audit_events
+        ],
+        source_documents=[
+            SourceDocumentResponse.model_validate(source_document, from_attributes=True)
+            for source_document in case_detail.source_documents
+        ],
+        policy_snapshot=(
+            PolicySnapshotResponse.model_validate(case_detail.policy_snapshot, from_attributes=True)
+            if case_detail.policy_snapshot is not None
+            else None
+        ),
+        evidence_ledger_entries=[
+            EvidenceLedgerEntryResponse.model_validate(evidence_entry, from_attributes=True)
+            for evidence_entry in case_detail.evidence_ledger_entries
+        ],
+        criterion_assessments=[
+            CaseCriterionAssessmentResponse.model_validate(
+                assessment,
+                from_attributes=True,
+            )
+            for assessment in case_detail.criterion_assessments
         ],
     )
