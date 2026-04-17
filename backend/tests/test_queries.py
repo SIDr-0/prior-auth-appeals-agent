@@ -53,15 +53,24 @@ def test_read_only_queries_work_against_synthetic_seed() -> None:
         parent_artifacts = list_artifact_headers_for_case(session, "case-prior-auth-001")
         child_artifacts = list_artifact_headers_for_case(session, "case-appeal-001")
         parent_audits = list_audit_events_for_case(session, "case-prior-auth-001")
+        ready_case = get_case_header_by_id(session, "case-prior-auth-ready-001")
         child_audits = list_audit_events_for_case(session, "case-appeal-001")
         parent_documents = list_source_documents_for_case(session, "case-prior-auth-001")
         child_policy = get_policy_snapshot_for_case(session, "case-appeal-001")
         parent_evidence = list_evidence_ledger_entries_for_case(session, "case-prior-auth-001")
         child_assessments = list_case_criterion_assessments_for_case(session, "case-appeal-001")
 
-        assert [case.case_id for case in case_headers] == ["case-appeal-001", "case-prior-auth-001"]
+        assert [case.case_id for case in case_headers] == [
+            "case-appeal-001",
+            "case-prior-auth-001",
+            "case-prior-auth-escalated-001",
+            "case-prior-auth-ready-001",
+        ]
         assert parent_case is not None
         assert parent_case.parent_case_id is None
+        assert parent_case.stop_state.value == "blocked_non_terminal"
+        assert ready_case is not None
+        assert ready_case.workflow_family.value == "prior_auth_preparation"
         assert child_case is not None
         assert child_case.parent_case_id == "case-prior-auth-001"
         assert [artifact.artifact_id for artifact in parent_artifacts] == [
@@ -73,10 +82,7 @@ def test_read_only_queries_work_against_synthetic_seed() -> None:
             "artifact-appeal-draft-001",
             "artifact-denial-classification-001",
         ]
-        assert [event.audit_event_id for event in parent_audits] == [
-            "audit-case-created-001",
-            "audit-artifact-version-created-001",
-        ]
+        assert [event.audit_event_id for event in parent_audits] == ["audit-case-created-001", "audit-artifact-version-created-001"]
         assert child_audits[1].artifact_version_id == "artifact-version-appeal-draft-001"
         assert parent_documents[0].source_document_id == "source-document-prior-therapy-001"
         assert child_policy is not None

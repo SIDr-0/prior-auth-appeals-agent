@@ -10,6 +10,7 @@ from app.domain.control_types import (
     CaseWorkflowState,
     CriterionStatus,
     EvidenceType,
+    PriorAuthEvaluationOutcome,
     ReviewStatus,
     SourceDocumentType,
     StopStateCategory,
@@ -141,3 +142,57 @@ class LumbarSpineMriIntakePayload(BaseModel):
     neurologic_deficit_present: bool
     red_flag_indicator_summary: str
     ordering_provider_specialty: str
+
+
+class PriorAuthReadinessCriterionSummary(BaseModel):
+    """Deterministic criterion-level line item for readiness summary artifacts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    policy_criterion_id: str
+    criterion_key: str
+    criterion_status: CriterionStatus
+    rationale_summary: str
+    evidence_count: int
+
+
+class PriorAuthReadinessSummary(BaseModel):
+    """Canonical structured readiness artifact payload for the prior-auth branch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    artifact_version_id: str
+    case_id: str
+    policy_snapshot_id: str
+    outcome: PriorAuthEvaluationOutcome
+    applicable_criteria_count: int
+    satisfied_criteria_count: int
+    not_applicable_criteria_count: int
+    criteria: list[PriorAuthReadinessCriterionSummary]
+
+
+class PriorAuthMissingEvidenceCriterionSummary(BaseModel):
+    """Deterministic missing-evidence line item for blocked prior-auth artifacts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    policy_criterion_id: str
+    criterion_key: str
+    criterion_status: CriterionStatus
+    rationale_summary: str
+    requires_escalation: bool
+    evidence_count: int
+
+
+class PriorAuthMissingEvidenceSummary(BaseModel):
+    """Canonical structured missing-evidence artifact payload for the prior-auth branch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    artifact_version_id: str
+    case_id: str
+    policy_snapshot_id: str
+    outcome: PriorAuthEvaluationOutcome
+    blocking_criteria_count: int
+    applicable_criteria_count: int
+    criteria: list[PriorAuthMissingEvidenceCriterionSummary]

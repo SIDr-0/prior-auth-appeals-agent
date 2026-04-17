@@ -24,6 +24,7 @@ from app.domain.control_types import (
     CaseWorkflowState,
     CriterionStatus,
     EvidenceType,
+    PriorAuthEvaluationOutcome,
     ReviewStatus,
     SourceDocumentType,
     StopStateCategory,
@@ -394,6 +395,144 @@ class CriterionAssessmentEvidenceLinkRecord(Base):
         ForeignKey("evidence_ledger_entries.evidence_ledger_entry_id"),
         nullable=False,
     )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class PriorAuthReadinessSummaryRecord(Base):
+    """Typed canonical readiness payload for deterministic prior-auth outputs."""
+
+    __tablename__ = "prior_auth_readiness_summaries"
+
+    artifact_version_id: Mapped[str] = mapped_column(
+        ForeignKey("artifact_versions.artifact_version_id"),
+        primary_key=True,
+    )
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=False,
+    )
+    policy_snapshot_id: Mapped[str] = mapped_column(
+        ForeignKey("policy_snapshots.policy_snapshot_id"),
+        nullable=False,
+    )
+    outcome: Mapped[PriorAuthEvaluationOutcome] = mapped_column(
+        control_vocab_enum(PriorAuthEvaluationOutcome),
+        nullable=False,
+    )
+    applicable_criteria_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    satisfied_criteria_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    not_applicable_criteria_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class PriorAuthReadinessSummaryItemRecord(Base):
+    """Typed readiness criterion line items linked to one readiness artifact version."""
+
+    __tablename__ = "prior_auth_readiness_summary_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "artifact_version_id",
+            "policy_criterion_id",
+            name="uq_prior_auth_readiness_summary_items_version_criterion",
+        ),
+    )
+
+    prior_auth_readiness_summary_item_id: Mapped[str] = mapped_column(
+        String(64),
+        primary_key=True,
+    )
+    artifact_version_id: Mapped[str] = mapped_column(
+        ForeignKey("prior_auth_readiness_summaries.artifact_version_id"),
+        nullable=False,
+    )
+    policy_criterion_id: Mapped[str] = mapped_column(
+        ForeignKey("policy_criteria.policy_criterion_id"),
+        nullable=False,
+    )
+    criterion_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    criterion_status: Mapped[CriterionStatus] = mapped_column(
+        control_vocab_enum(CriterionStatus),
+        nullable=False,
+    )
+    rationale_summary: Mapped[str] = mapped_column(String(512), nullable=False)
+    evidence_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class PriorAuthMissingEvidenceSummaryRecord(Base):
+    """Typed canonical missing-evidence payload for deterministic prior-auth outputs."""
+
+    __tablename__ = "prior_auth_missing_evidence_summaries"
+
+    artifact_version_id: Mapped[str] = mapped_column(
+        ForeignKey("artifact_versions.artifact_version_id"),
+        primary_key=True,
+    )
+    case_id: Mapped[str] = mapped_column(
+        ForeignKey("case_headers.case_id"),
+        nullable=False,
+    )
+    policy_snapshot_id: Mapped[str] = mapped_column(
+        ForeignKey("policy_snapshots.policy_snapshot_id"),
+        nullable=False,
+    )
+    outcome: Mapped[PriorAuthEvaluationOutcome] = mapped_column(
+        control_vocab_enum(PriorAuthEvaluationOutcome),
+        nullable=False,
+    )
+    blocking_criteria_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    applicable_criteria_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+
+class PriorAuthMissingEvidenceSummaryItemRecord(Base):
+    """Typed blocked criterion line items linked to one missing-evidence artifact version."""
+
+    __tablename__ = "prior_auth_missing_evidence_summary_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "artifact_version_id",
+            "policy_criterion_id",
+            name="uq_prior_auth_missing_evidence_summary_items_version_criterion",
+        ),
+    )
+
+    prior_auth_missing_evidence_summary_item_id: Mapped[str] = mapped_column(
+        String(64),
+        primary_key=True,
+    )
+    artifact_version_id: Mapped[str] = mapped_column(
+        ForeignKey("prior_auth_missing_evidence_summaries.artifact_version_id"),
+        nullable=False,
+    )
+    policy_criterion_id: Mapped[str] = mapped_column(
+        ForeignKey("policy_criteria.policy_criterion_id"),
+        nullable=False,
+    )
+    criterion_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    criterion_status: Mapped[CriterionStatus] = mapped_column(
+        control_vocab_enum(CriterionStatus),
+        nullable=False,
+    )
+    rationale_summary: Mapped[str] = mapped_column(String(512), nullable=False)
+    requires_escalation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    evidence_count: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(),
         nullable=False,

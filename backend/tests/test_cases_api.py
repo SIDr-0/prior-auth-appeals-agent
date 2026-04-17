@@ -51,9 +51,14 @@ def test_get_cases_returns_seeded_case_headers(seeded_case_client: TestClient) -
 
     assert response.status_code == 200
     body = response.json()
-    assert [case["case_id"] for case in body] == ["case-appeal-001", "case-prior-auth-001"]
+    assert [case["case_id"] for case in body] == [
+        "case-appeal-001",
+        "case-prior-auth-001",
+        "case-prior-auth-escalated-001",
+        "case-prior-auth-ready-001",
+    ]
     assert body[0]["workflow_family"] == "first_level_appeal_preparation"
-    assert body[1]["case_state"] == "prior_auth_ready_for_review"
+    assert body[1]["stop_state"] == "blocked_non_terminal"
 
 
 def test_get_parent_case_detail_returns_intake_and_latest_artifact_versions(
@@ -85,6 +90,9 @@ def test_get_parent_case_detail_returns_intake_and_latest_artifact_versions(
         "satisfied",
         "missing_evidence",
     ]
+    assert response_body["current_prior_auth_evaluation_outcome"] == "blocked_missing_evidence"
+    assert response_body["current_readiness_summary"] is None
+    assert response_body["current_missing_evidence_summary"] is None
 
 
 def test_get_child_case_detail_returns_linked_parent_case_header(
@@ -108,6 +116,7 @@ def test_get_child_case_detail_returns_linked_parent_case_header(
     assert response_body["policy_snapshot"]["policy_snapshot_id"] == "policy-snapshot-appeal-001"
     assert response_body["criterion_assessments"][2]["criterion_status"] == "unresolved"
     assert response_body["criterion_assessments"][2]["requires_escalation"] is True
+    assert response_body["current_prior_auth_evaluation_outcome"] is None
 
 
 def test_get_missing_case_detail_returns_404(seeded_case_client: TestClient) -> None:

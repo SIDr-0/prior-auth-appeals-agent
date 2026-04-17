@@ -340,13 +340,13 @@ def test_synthetic_header_seed_inserts_cleanly_into_sqlite_schema() -> None:
         session.commit()
 
     with test_session() as session:
-        assert len(session.scalars(select(CaseHeaderRecord)).all()) == 2
-        assert len(session.scalars(select(ArtifactVersionRecord)).all()) == 4
-        assert len(session.scalars(select(LumbarSpineMriIntakeRecord)).all()) == 1
+        assert len(session.scalars(select(CaseHeaderRecord)).all()) == 4
+        assert len(session.scalars(select(ArtifactVersionRecord)).all()) == 7
+        assert len(session.scalars(select(LumbarSpineMriIntakeRecord)).all()) == 3
         audits = session.scalars(
             select(AuditEventRecord).order_by(AuditEventRecord.created_at.asc())
         ).all()
-        assert audits[1].artifact_version_id == "artifact-version-fact-package-001"
+        assert audits[-1].artifact_version_id == "artifact-version-appeal-draft-001"
 
 
 def test_persistence_supports_and_constrains_lumbar_spine_mri_intake_payloads() -> None:

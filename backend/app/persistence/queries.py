@@ -15,6 +15,10 @@ from app.persistence.models import (
     LumbarSpineMriIntakeRecord,
     PolicyCriterionRecord,
     PolicySnapshotRecord,
+    PriorAuthMissingEvidenceSummaryItemRecord,
+    PriorAuthMissingEvidenceSummaryRecord,
+    PriorAuthReadinessSummaryItemRecord,
+    PriorAuthReadinessSummaryRecord,
     SourceDocumentRecord,
 )
 
@@ -92,6 +96,58 @@ class CaseCriterionAssessmentListItem:
     rationale_summary: str
     requires_escalation: bool
     evidence_ledger_entry_ids: list[str]
+
+
+@dataclass(frozen=True)
+class PriorAuthReadinessSummaryItem:
+    """Typed readiness criterion line item for current canonical case reads."""
+
+    policy_criterion_id: str
+    criterion_key: str
+    criterion_status: str
+    rationale_summary: str
+    evidence_count: int
+
+
+@dataclass(frozen=True)
+class PriorAuthReadinessSummaryItemView:
+    """Typed readiness summary payload exposed by current canonical reads."""
+
+    artifact_id: str
+    artifact_version_id: str
+    case_id: str
+    policy_snapshot_id: str
+    outcome: str
+    applicable_criteria_count: int
+    satisfied_criteria_count: int
+    not_applicable_criteria_count: int
+    criteria: list[PriorAuthReadinessSummaryItem]
+
+
+@dataclass(frozen=True)
+class PriorAuthMissingEvidenceSummaryItem:
+    """Typed blocked criterion line item for current canonical case reads."""
+
+    policy_criterion_id: str
+    criterion_key: str
+    criterion_status: str
+    rationale_summary: str
+    requires_escalation: bool
+    evidence_count: int
+
+
+@dataclass(frozen=True)
+class PriorAuthMissingEvidenceSummaryItemView:
+    """Typed missing-evidence summary payload exposed by current canonical reads."""
+
+    artifact_id: str
+    artifact_version_id: str
+    case_id: str
+    policy_snapshot_id: str
+    outcome: str
+    blocking_criteria_count: int
+    applicable_criteria_count: int
+    criteria: list[PriorAuthMissingEvidenceSummaryItem]
 
 
 def _source_document_content_summary(source_document: SourceDocumentRecord) -> str:
@@ -312,4 +368,129 @@ def get_lumbar_spine_mri_intake_payload_for_case(
         select(LumbarSpineMriIntakeRecord).where(
             LumbarSpineMriIntakeRecord.case_id == case_id
         )
+    )
+
+
+def _get_current_canonical_artifact_version(
+    session: Session,
+    case_id: str,
+    artifact_family: str,
+) -> tuple[str, str] | None:
+    row = session.execute(
+        select(
+            ArtifactHeaderRecord.artifact_id,
+            ArtifactVersionRecord.artifact_version_id,
+        )
+        .join(
+            ArtifactVersionRecord,
+            ArtifactVersionRecord.artifact_id == ArtifactHeaderRecord.artifact_id,
+        )
+        .where(ArtifactHeaderRecord.case_id == case_id)
+        .where(ArtifactHeaderRecord.artifact_family == artifact_family)
+        .where(ArtifactVersionRecord.lifecycle_status == "canonical")
+        .order_by(ArtifactVersionRecord.version_number.desc())
+        .limit(1)
+    ).one_or_none()
+    if row is None:
+        return None
+    return row.artifact_id, row.artifact_version_id
+
+
+def get_current_canonical_prior_auth_readiness_summary(
+    session: Session,
+    case_id: str,
+) -> PriorAuthReadinessSummaryItemView | None:
+    """Return the current canonical typed readiness summary for one case, if present."""
+
+    artifact_ref = _get_current_canonical_artifact_version(
+        session,
+        case_id,
+        "readiness_summary",
+    )
+    if artifact_ref is None:
+        return None
+
+    artifact_id, artifact_version_id = artifact_ref
+    summary = session.scalar(
+        select(PriorAuthReadinessSummaryRecord).where(
+            PriorAuthReadinessSummaryRecord.artifact_version_id == artifact_version_id
+        )
+    )
+    if summary is None:
+        return None
+
+    items = session.scalars(
+        select(PriorAuthReadinessSummaryItemRecord)
+        .where(PriorAuthReadinessSummaryItemRecord.artifact_version_id == artifact_version_id)
+        .order_by(PriorAuthReadinessSummaryItemRecord.policy_criterion_id.asc())
+    ).all()
+    return PriorAuthReadinessSummaryItemView(
+        artifact_id=artifact_id,
+        artifact_version_id=artifact_version_id,
+        case_id=summary.case_id,
+        policy_snapshot_id=summary.policy_snapshot_id,
+        outcome=summary.outcome,
+        applicable_criteria_count=summary.applicable_criteria_count,
+        satisfied_criteria_count=summary.satisfied_criteria_count,
+        not_applicable_criteria_count=summary.not_applicable_criteria_count,
+        criteria=[
+            PriorAuthReadinessSummaryItem(
+                policy_criterion_id=item.policy_criterion_id,
+                criterion_key=item.criterion_key,
+                criterion_status=item.criterion_status,
+                rationale_summary=item.rationale_summary,
+                evidence_count=item.evidence_count,
+            )
+            for item in items
+        ],
+    )
+
+
+def get_current_canonical_prior_auth_missing_evidence_summary(
+    session: Session,
+    case_id: str,
+) -> PriorAuthMissingEvidenceSummaryItemView | None:
+    """Return the current canonical typed missing-evidence summary for one case, if present."""
+
+    artifact_ref = _get_current_canonical_artifact_version(
+        session,
+        case_id,
+        "missing_evidence_summary",
+    )
+    if artifact_ref is None:
+        return None
+
+    artifact_id, artifact_version_id = artifact_ref
+    summary = session.scalar(
+        select(PriorAuthMissingEvidenceSummaryRecord).where(
+            PriorAuthMissingEvidenceSummaryRecord.artifact_version_id == artifact_version_id
+        )
+    )
+    if summary is None:
+        return None
+
+    items = session.scalars(
+        select(PriorAuthMissingEvidenceSummaryItemRecord)
+        .where(PriorAuthMissingEvidenceSummaryItemRecord.artifact_version_id == artifact_version_id)
+        .order_by(PriorAuthMissingEvidenceSummaryItemRecord.policy_criterion_id.asc())
+    ).all()
+    return PriorAuthMissingEvidenceSummaryItemView(
+        artifact_id=artifact_id,
+        artifact_version_id=artifact_version_id,
+        case_id=summary.case_id,
+        policy_snapshot_id=summary.policy_snapshot_id,
+        outcome=summary.outcome,
+        blocking_criteria_count=summary.blocking_criteria_count,
+        applicable_criteria_count=summary.applicable_criteria_count,
+        criteria=[
+            PriorAuthMissingEvidenceSummaryItem(
+                policy_criterion_id=item.policy_criterion_id,
+                criterion_key=item.criterion_key,
+                criterion_status=item.criterion_status,
+                rationale_summary=item.rationale_summary,
+                requires_escalation=item.requires_escalation,
+                evidence_count=item.evidence_count,
+            )
+            for item in items
+        ],
     )

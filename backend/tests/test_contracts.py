@@ -6,6 +6,8 @@ from app.domain.contracts import (
     AuditEvent,
     CaseHeader,
     LumbarSpineMriIntakePayload,
+    PriorAuthMissingEvidenceSummary,
+    PriorAuthReadinessSummary,
 )
 from app.domain.control_types import (
     ActorType,
@@ -13,6 +15,8 @@ from app.domain.control_types import (
     ArtifactLifecycleStatus,
     AuditEventType,
     CaseWorkflowState,
+    CriterionStatus,
+    PriorAuthEvaluationOutcome,
     ReviewStatus,
     StopStateCategory,
     WorkflowFamily,
@@ -139,3 +143,51 @@ def test_lumbar_spine_mri_intake_payload_accepts_structured_synthetic_fields() -
 
     assert intake_payload.ordered_study_label == "MRI lumbar spine without contrast"
     assert intake_payload.neurologic_deficit_present is False
+
+
+def test_prior_auth_readiness_summary_contract_is_structured_and_deterministic() -> None:
+    payload = PriorAuthReadinessSummary(
+        artifact_version_id="artifact-version-001",
+        case_id="case-001",
+        policy_snapshot_id="policy-snapshot-001",
+        outcome=PriorAuthEvaluationOutcome.READY,
+        applicable_criteria_count=3,
+        satisfied_criteria_count=3,
+        not_applicable_criteria_count=0,
+        criteria=[
+            {
+                "policy_criterion_id": "criterion-001",
+                "criterion_key": "lumbar_duration",
+                "criterion_status": CriterionStatus.SATISFIED,
+                "rationale_summary": "Symptoms exceed six weeks.",
+                "evidence_count": 1,
+            }
+        ],
+    )
+
+    assert payload.outcome == PriorAuthEvaluationOutcome.READY
+    assert payload.criteria[0].criterion_key == "lumbar_duration"
+
+
+def test_prior_auth_missing_evidence_summary_contract_is_structured_and_deterministic() -> None:
+    payload = PriorAuthMissingEvidenceSummary(
+        artifact_version_id="artifact-version-002",
+        case_id="case-002",
+        policy_snapshot_id="policy-snapshot-002",
+        outcome=PriorAuthEvaluationOutcome.BLOCKED_MISSING_EVIDENCE,
+        blocking_criteria_count=1,
+        applicable_criteria_count=3,
+        criteria=[
+            {
+                "policy_criterion_id": "criterion-002",
+                "criterion_key": "neurologic_deficit",
+                "criterion_status": CriterionStatus.MISSING_EVIDENCE,
+                "rationale_summary": "No qualifying deficit is documented.",
+                "requires_escalation": True,
+                "evidence_count": 0,
+            }
+        ],
+    )
+
+    assert payload.outcome == PriorAuthEvaluationOutcome.BLOCKED_MISSING_EVIDENCE
+    assert payload.criteria[0].requires_escalation is True

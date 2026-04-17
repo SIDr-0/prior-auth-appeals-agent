@@ -42,3 +42,5 @@ pip-wheel-metadata/
 backend/tests/*.db
 backend/tests/*.db-journal
 backend/pytest-cache-files-*
+backend/autonomous_prior_auth_appeals.db
+backend/autonomous_prior_auth_appeals.db-journal

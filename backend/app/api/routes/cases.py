@@ -5,6 +5,10 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.application.case_detail import get_case_detail
+from app.application.prior_auth_evaluation import (
+    PriorAuthEvaluationError,
+    evaluate_prior_auth_case,
+)
 from app.persistence.database import get_db_session
 from app.persistence.queries import list_case_headers
 
@@ -119,6 +123,54 @@ class CaseCriterionAssessmentResponse(BaseModel):
     evidence_ledger_entry_ids: list[str]
 
 
+class PriorAuthReadinessCriterionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    policy_criterion_id: str
+    criterion_key: str
+    criterion_status: str
+    rationale_summary: str
+    evidence_count: int
+
+
+class PriorAuthReadinessSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    artifact_id: str
+    artifact_version_id: str
+    case_id: str
+    policy_snapshot_id: str
+    outcome: str
+    applicable_criteria_count: int
+    satisfied_criteria_count: int
+    not_applicable_criteria_count: int
+    criteria: list[PriorAuthReadinessCriterionResponse]
+
+
+class PriorAuthMissingEvidenceCriterionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    policy_criterion_id: str
+    criterion_key: str
+    criterion_status: str
+    rationale_summary: str
+    requires_escalation: bool
+    evidence_count: int
+
+
+class PriorAuthMissingEvidenceSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    artifact_id: str
+    artifact_version_id: str
+    case_id: str
+    policy_snapshot_id: str
+    outcome: str
+    blocking_criteria_count: int
+    applicable_criteria_count: int
+    criteria: list[PriorAuthMissingEvidenceCriterionResponse]
+
+
 class CaseDetailResponse(BaseModel):
     case_header: CaseHeaderResponse
     parent_case_header: CaseHeaderResponse | None
@@ -129,6 +181,18 @@ class CaseDetailResponse(BaseModel):
     policy_snapshot: PolicySnapshotResponse | None
     evidence_ledger_entries: list[EvidenceLedgerEntryResponse]
     criterion_assessments: list[CaseCriterionAssessmentResponse]
+    current_prior_auth_evaluation_outcome: str | None
+    current_readiness_summary: PriorAuthReadinessSummaryResponse | None
+    current_missing_evidence_summary: PriorAuthMissingEvidenceSummaryResponse | None
+
+
+class PriorAuthEvaluationResponse(BaseModel):
+    case_id: str
+    outcome: str
+    case_state: str
+    stop_state: str | None
+    readiness_summary: PriorAuthReadinessSummaryResponse | None
+    missing_evidence_summary: PriorAuthMissingEvidenceSummaryResponse | None
 
 
 @router.get("/cases", response_model=list[CaseHeaderResponse])
@@ -194,4 +258,55 @@ def get_case(case_id: str, session: Session = Depends(get_db_session)) -> CaseDe
             )
             for assessment in case_detail.criterion_assessments
         ],
+        current_prior_auth_evaluation_outcome=case_detail.current_prior_auth_evaluation_outcome,
+        current_readiness_summary=(
+            PriorAuthReadinessSummaryResponse.model_validate(
+                case_detail.current_readiness_summary,
+                from_attributes=True,
+            )
+            if case_detail.current_readiness_summary is not None
+            else None
+        ),
+        current_missing_evidence_summary=(
+            PriorAuthMissingEvidenceSummaryResponse.model_validate(
+                case_detail.current_missing_evidence_summary,
+                from_attributes=True,
+            )
+            if case_detail.current_missing_evidence_summary is not None
+            else None
+        ),
+    )
+
+
+@router.post("/cases/{case_id}/prior-auth/evaluate", response_model=PriorAuthEvaluationResponse)
+def evaluate_prior_auth_case_route(
+    case_id: str,
+    session: Session = Depends(get_db_session),
+) -> PriorAuthEvaluationResponse:
+    try:
+        result = evaluate_prior_auth_case(session, case_id)
+    except PriorAuthEvaluationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    return PriorAuthEvaluationResponse(
+        case_id=result.case_id,
+        outcome=result.outcome,
+        case_state=result.case_state,
+        stop_state=result.stop_state,
+        readiness_summary=(
+            PriorAuthReadinessSummaryResponse.model_validate(
+                result.readiness_summary,
+                from_attributes=True,
+            )
+            if result.readiness_summary is not None
+            else None
+        ),
+        missing_evidence_summary=(
+            PriorAuthMissingEvidenceSummaryResponse.model_validate(
+                result.missing_evidence_summary,
+                from_attributes=True,
+            )
+            if result.missing_evidence_summary is not None
+            else None
+        ),
     )

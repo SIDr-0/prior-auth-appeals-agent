@@ -65,6 +65,11 @@ class AuditEventType(StrEnum):
     CASE_LINKED_TO_PARENT = "case_linked_to_parent"
     ARTIFACT_CREATED = "artifact_created"
     ARTIFACT_VERSION_CREATED = "artifact_version_created"
+    ARTIFACT_VERSION_SUPERSEDED = "artifact_version_superseded"
+    PRIOR_AUTH_EVALUATION_REQUESTED = "prior_auth_evaluation_requested"
+    PRIOR_AUTH_EVALUATION_READY = "prior_auth_evaluation_ready"
+    PRIOR_AUTH_EVALUATION_BLOCKED_MISSING_EVIDENCE = "prior_auth_evaluation_blocked_missing_evidence"
+    PRIOR_AUTH_EVALUATION_ESCALATED = "prior_auth_evaluation_escalated"
     REVIEW_STATUS_UPDATED = "review_status_updated"
 
 
@@ -106,3 +111,11 @@ class CriterionStatus(StrEnum):
     CONFLICTING_EVIDENCE = "conflicting_evidence"
     NOT_APPLICABLE = "not_applicable"
     UNRESOLVED = "unresolved"
+
+
+class PriorAuthEvaluationOutcome(StrEnum):
+    """Deterministic prior-auth branch outcome for one evaluation run."""
+
+    READY = "ready"
+    BLOCKED_MISSING_EVIDENCE = "blocked_missing_evidence"
+    ESCALATED = "escalated"

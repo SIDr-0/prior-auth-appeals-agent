@@ -11,6 +11,7 @@ from app.domain.control_types import (
     EvidenceType,
     ReviewStatus,
     SourceDocumentType,
+    StopStateCategory,
     WorkflowFamily,
 )
 from app.persistence.models import (
@@ -47,34 +48,60 @@ class SyntheticSeed:
 
 
 def build_synthetic_header_seed() -> SyntheticSeed:
-    """Return a synthetic Phase 1 dataset with explicit appeal lineage and truth-layer history."""
+    """Return a synthetic Phase 1 dataset with blocked, ready, escalated, and appeal cases."""
 
     parent_case_id = "case-prior-auth-001"
+    ready_case_id = "case-prior-auth-ready-001"
+    escalated_case_id = "case-prior-auth-escalated-001"
     child_case_id = "case-appeal-001"
 
     extracted_evidence_id = "artifact-extracted-evidence-001"
     fact_package_id = "artifact-fact-package-001"
+    ready_extracted_evidence_id = "artifact-extracted-evidence-ready-001"
+    ready_fact_package_id = "artifact-fact-package-ready-001"
+    escalated_extracted_evidence_id = "artifact-extracted-evidence-escalated-001"
     denial_classification_id = "artifact-denial-classification-001"
     appeal_draft_id = "artifact-appeal-draft-001"
 
     extracted_evidence_version_id = "artifact-version-extracted-evidence-001"
     fact_package_version_id = "artifact-version-fact-package-001"
+    ready_extracted_evidence_version_id = "artifact-version-extracted-evidence-ready-001"
+    ready_fact_package_version_id = "artifact-version-fact-package-ready-001"
+    escalated_extracted_evidence_version_id = "artifact-version-extracted-evidence-escalated-001"
     denial_classification_version_id = "artifact-version-denial-classification-001"
     appeal_draft_version_id = "artifact-version-appeal-draft-001"
     prior_policy_snapshot_id = "policy-snapshot-prior-auth-001"
+    ready_policy_snapshot_id = "policy-snapshot-prior-auth-ready-001"
+    escalated_policy_snapshot_id = "policy-snapshot-prior-auth-escalated-001"
     appeal_policy_snapshot_id = "policy-snapshot-appeal-001"
     prior_criterion_duration_id = "policy-criterion-prior-auth-duration"
     prior_criterion_therapy_id = "policy-criterion-prior-auth-therapy"
     prior_criterion_deficit_id = "policy-criterion-prior-auth-deficit"
+    ready_criterion_duration_id = "policy-criterion-prior-auth-ready-duration"
+    ready_criterion_therapy_id = "policy-criterion-prior-auth-ready-therapy"
+    ready_criterion_deficit_id = "policy-criterion-prior-auth-ready-deficit"
+    escalated_criterion_duration_id = "policy-criterion-prior-auth-escalated-duration"
+    escalated_criterion_therapy_id = "policy-criterion-prior-auth-escalated-therapy"
+    escalated_criterion_deficit_id = "policy-criterion-prior-auth-escalated-deficit"
     appeal_criterion_denial_id = "policy-criterion-appeal-denial"
     appeal_criterion_clinical_id = "policy-criterion-appeal-clinical"
     appeal_criterion_gap_id = "policy-criterion-appeal-gap"
     prior_order_doc_id = "source-document-prior-order-001"
     prior_therapy_doc_id = "source-document-prior-therapy-001"
+    ready_order_doc_id = "source-document-prior-ready-order-001"
+    ready_therapy_doc_id = "source-document-prior-ready-therapy-001"
+    escalated_order_doc_id = "source-document-prior-escalated-order-001"
+    escalated_therapy_doc_id = "source-document-prior-escalated-therapy-001"
     appeal_denial_doc_id = "source-document-appeal-denial-001"
     appeal_follow_up_doc_id = "source-document-appeal-follow-up-001"
     prior_evidence_duration_id = "evidence-prior-duration-001"
     prior_evidence_therapy_id = "evidence-prior-therapy-001"
+    ready_evidence_duration_id = "evidence-prior-ready-duration-001"
+    ready_evidence_therapy_id = "evidence-prior-ready-therapy-001"
+    ready_evidence_deficit_id = "evidence-prior-ready-deficit-001"
+    escalated_evidence_duration_id = "evidence-prior-escalated-duration-001"
+    escalated_evidence_therapy_id = "evidence-prior-escalated-therapy-001"
+    escalated_evidence_deficit_id = "evidence-prior-escalated-deficit-001"
     appeal_evidence_denial_id = "evidence-appeal-denial-001"
     appeal_evidence_clinical_id = "evidence-appeal-clinical-001"
 
@@ -85,10 +112,30 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 parent_case_id=None,
                 case_type=PHASE_1_CASE_TYPE,
                 workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
-                case_state=CaseWorkflowState.PRIOR_AUTH_READY_FOR_REVIEW,
-                stop_state=None,
-                review_status=ReviewStatus.UNDER_REVIEW,
+                case_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
+                stop_state=StopStateCategory.BLOCKED_NON_TERMINAL,
+                review_status=ReviewStatus.NOT_REVIEWED,
                 created_at=datetime(2026, 4, 15, 9, 0, 0),
+            ),
+            CaseHeaderRecord(
+                case_id=ready_case_id,
+                parent_case_id=None,
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
+                stop_state=None,
+                review_status=ReviewStatus.NOT_REVIEWED,
+                created_at=datetime(2026, 4, 15, 8, 30, 0),
+            ),
+            CaseHeaderRecord(
+                case_id=escalated_case_id,
+                parent_case_id=None,
+                case_type=PHASE_1_CASE_TYPE,
+                workflow_family=WorkflowFamily.PRIOR_AUTH_PREPARATION,
+                case_state=CaseWorkflowState.PRIOR_AUTH_PREP_IN_PROGRESS,
+                stop_state=StopStateCategory.ESCALATION_REQUIRED,
+                review_status=ReviewStatus.NOT_REVIEWED,
+                created_at=datetime(2026, 4, 15, 8, 45, 0),
             ),
             CaseHeaderRecord(
                 case_id=child_case_id,
@@ -115,6 +162,27 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 artifact_family=ArtifactFamily.FACT_PACKAGE,
                 created_at=datetime(2026, 4, 15, 9, 4, 0),
                 updated_at=datetime(2026, 4, 15, 9, 4, 0),
+            ),
+            ArtifactHeaderRecord(
+                artifact_id=ready_extracted_evidence_id,
+                case_id=ready_case_id,
+                artifact_family=ArtifactFamily.EXTRACTED_EVIDENCE,
+                created_at=datetime(2026, 4, 15, 8, 31, 0),
+                updated_at=datetime(2026, 4, 15, 8, 31, 0),
+            ),
+            ArtifactHeaderRecord(
+                artifact_id=ready_fact_package_id,
+                case_id=ready_case_id,
+                artifact_family=ArtifactFamily.FACT_PACKAGE,
+                created_at=datetime(2026, 4, 15, 8, 34, 0),
+                updated_at=datetime(2026, 4, 15, 8, 34, 0),
+            ),
+            ArtifactHeaderRecord(
+                artifact_id=escalated_extracted_evidence_id,
+                case_id=escalated_case_id,
+                artifact_family=ArtifactFamily.EXTRACTED_EVIDENCE,
+                created_at=datetime(2026, 4, 15, 8, 46, 0),
+                updated_at=datetime(2026, 4, 15, 8, 46, 0),
             ),
             ArtifactHeaderRecord(
                 artifact_id=denial_classification_id,
@@ -155,6 +223,39 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 updated_at=datetime(2026, 4, 15, 9, 4, 0),
             ),
             ArtifactVersionRecord(
+                artifact_version_id=ready_extracted_evidence_version_id,
+                artifact_id=ready_extracted_evidence_id,
+                version_number=1,
+                lifecycle_status=ArtifactLifecycleStatus.CANONICAL,
+                review_status=ReviewStatus.APPROVED,
+                created_by=ActorType.SEED_LOADER,
+                supersedes_version_id=None,
+                created_at=datetime(2026, 4, 15, 8, 31, 0),
+                updated_at=datetime(2026, 4, 15, 8, 31, 0),
+            ),
+            ArtifactVersionRecord(
+                artifact_version_id=ready_fact_package_version_id,
+                artifact_id=ready_fact_package_id,
+                version_number=1,
+                lifecycle_status=ArtifactLifecycleStatus.CANONICAL,
+                review_status=ReviewStatus.APPROVED,
+                created_by=ActorType.REVIEWER,
+                supersedes_version_id=None,
+                created_at=datetime(2026, 4, 15, 8, 34, 0),
+                updated_at=datetime(2026, 4, 15, 8, 34, 0),
+            ),
+            ArtifactVersionRecord(
+                artifact_version_id=escalated_extracted_evidence_version_id,
+                artifact_id=escalated_extracted_evidence_id,
+                version_number=1,
+                lifecycle_status=ArtifactLifecycleStatus.CANONICAL,
+                review_status=ReviewStatus.APPROVED,
+                created_by=ActorType.SEED_LOADER,
+                supersedes_version_id=None,
+                created_at=datetime(2026, 4, 15, 8, 46, 0),
+                updated_at=datetime(2026, 4, 15, 8, 46, 0),
+            ),
+            ArtifactVersionRecord(
                 artifact_version_id=denial_classification_version_id,
                 artifact_id=denial_classification_id,
                 version_number=1,
@@ -187,7 +288,27 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 neurologic_deficit_present=False,
                 red_flag_indicator_summary="No bowel, bladder, constitutional, or infectious red-flag features reported.",
                 ordering_provider_specialty="physical_medicine_and_rehabilitation",
-            )
+            ),
+            LumbarSpineMriIntakeRecord(
+                case_id=ready_case_id,
+                ordered_study_label="MRI lumbar spine without contrast",
+                indication_summary="Persistent low back pain with right-sided radicular symptoms.",
+                symptom_duration_summary="Symptoms present for 7 weeks despite medication and exercise.",
+                prior_conservative_therapy_summary="Completed supervised physical therapy and home exercise program with limited relief.",
+                neurologic_deficit_present=True,
+                red_flag_indicator_summary="No cauda equina or infectious red-flag features reported.",
+                ordering_provider_specialty="orthopedic_spine",
+            ),
+            LumbarSpineMriIntakeRecord(
+                case_id=escalated_case_id,
+                ordered_study_label="MRI lumbar spine without contrast",
+                indication_summary="Persistent low back pain with intermittent left-foot weakness complaints.",
+                symptom_duration_summary="Symptoms present for 9 weeks despite therapy and NSAIDs.",
+                prior_conservative_therapy_summary="Completed conservative therapy but objective findings remain unclear.",
+                neurologic_deficit_present=False,
+                red_flag_indicator_summary="No bowel or bladder red-flag features reported.",
+                ordering_provider_specialty="pain_medicine",
+            ),
         ],
         source_documents=[
             SourceDocumentRecord(
@@ -213,6 +334,54 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 content_payload={"summary": "Therapy note supports conservative treatment completion but does not document a focal neurologic deficit."},
                 provenance_metadata={"source_system": "synthetic_rehab_module", "entered_by": "seed_loader"},
                 created_at=datetime(2026, 4, 15, 9, 1, 0),
+            ),
+            SourceDocumentRecord(
+                source_document_id=ready_order_doc_id,
+                case_id=ready_case_id,
+                document_type=SourceDocumentType.ORDER_NOTE,
+                title="Synthetic ready-case lumbar MRI order note",
+                synthetic_identifier="DOC-PA-READY-ORDER-001",
+                document_date=date(2026, 4, 9),
+                body_text="Ordering clinician documents seven weeks of lumbar pain with right-leg radicular symptoms and mild dorsiflexion weakness.",
+                content_payload={"summary": "Order note captures prolonged symptoms, radicular pain, and focal weakness."},
+                provenance_metadata={"source_system": "synthetic_ehr", "entered_by": "seed_loader"},
+                created_at=datetime(2026, 4, 15, 8, 30, 30),
+            ),
+            SourceDocumentRecord(
+                source_document_id=ready_therapy_doc_id,
+                case_id=ready_case_id,
+                document_type=SourceDocumentType.THERAPY_NOTE,
+                title="Synthetic ready-case therapy note",
+                synthetic_identifier="DOC-PA-READY-THERAPY-001",
+                document_date=date(2026, 4, 7),
+                body_text="Therapy note documents six weeks of supervised therapy and a home exercise program without sufficient improvement.",
+                content_payload={"summary": "Therapy note supports completed conservative therapy before imaging."},
+                provenance_metadata={"source_system": "synthetic_rehab_module", "entered_by": "seed_loader"},
+                created_at=datetime(2026, 4, 15, 8, 31, 0),
+            ),
+            SourceDocumentRecord(
+                source_document_id=escalated_order_doc_id,
+                case_id=escalated_case_id,
+                document_type=SourceDocumentType.ORDER_NOTE,
+                title="Synthetic escalated-case lumbar MRI order note",
+                synthetic_identifier="DOC-PA-ESCALATED-ORDER-001",
+                document_date=date(2026, 4, 9),
+                body_text="Ordering clinician documents nine weeks of pain with intermittent weakness complaints but no consistent motor deficit on exam.",
+                content_payload={"summary": "Order note supports duration but leaves neurologic support unresolved."},
+                provenance_metadata={"source_system": "synthetic_ehr", "entered_by": "seed_loader"},
+                created_at=datetime(2026, 4, 15, 8, 45, 30),
+            ),
+            SourceDocumentRecord(
+                source_document_id=escalated_therapy_doc_id,
+                case_id=escalated_case_id,
+                document_type=SourceDocumentType.THERAPY_NOTE,
+                title="Synthetic escalated-case therapy note",
+                synthetic_identifier="DOC-PA-ESCALATED-THERAPY-001",
+                document_date=date(2026, 4, 6),
+                body_text="Therapy note documents completed therapy and persistent symptoms but does not resolve whether weakness is objective.",
+                content_payload={"summary": "Therapy note supports conservative treatment completion but not objective deficit resolution."},
+                provenance_metadata={"source_system": "synthetic_rehab_module", "entered_by": "seed_loader"},
+                created_at=datetime(2026, 4, 15, 8, 46, 0),
             ),
             SourceDocumentRecord(
                 source_document_id=appeal_denial_doc_id,
@@ -251,6 +420,26 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 created_at=datetime(2026, 4, 15, 9, 2, 0),
             ),
             PolicySnapshotRecord(
+                policy_snapshot_id=ready_policy_snapshot_id,
+                case_id=ready_case_id,
+                case_type=PHASE_1_CASE_TYPE,
+                policy_identifier="SYN-LUMBAR-MRI-2026",
+                title="Synthetic adult outpatient lumbar MRI policy",
+                policy_version="v2026.04",
+                effective_date=date(2026, 4, 1),
+                created_at=datetime(2026, 4, 15, 8, 32, 0),
+            ),
+            PolicySnapshotRecord(
+                policy_snapshot_id=escalated_policy_snapshot_id,
+                case_id=escalated_case_id,
+                case_type=PHASE_1_CASE_TYPE,
+                policy_identifier="SYN-LUMBAR-MRI-2026",
+                title="Synthetic adult outpatient lumbar MRI policy",
+                policy_version="v2026.04",
+                effective_date=date(2026, 4, 1),
+                created_at=datetime(2026, 4, 15, 8, 47, 0),
+            ),
+            PolicySnapshotRecord(
                 policy_snapshot_id=appeal_policy_snapshot_id,
                 case_id=child_case_id,
                 case_type=PHASE_1_CASE_TYPE,
@@ -285,6 +474,54 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 criterion_key="neurologic_deficit",
                 description="Document objective neurologic deficit or another qualifying escalation factor.",
                 created_at=datetime(2026, 4, 15, 9, 2, 30),
+            ),
+            PolicyCriterionRecord(
+                policy_criterion_id=ready_criterion_duration_id,
+                policy_snapshot_id=ready_policy_snapshot_id,
+                criterion_order=1,
+                criterion_key="lumbar_duration",
+                description="Document persistent lumbar symptoms for at least six weeks.",
+                created_at=datetime(2026, 4, 15, 8, 32, 10),
+            ),
+            PolicyCriterionRecord(
+                policy_criterion_id=ready_criterion_therapy_id,
+                policy_snapshot_id=ready_policy_snapshot_id,
+                criterion_order=2,
+                criterion_key="conservative_therapy",
+                description="Document completed conservative therapy before advanced imaging.",
+                created_at=datetime(2026, 4, 15, 8, 32, 20),
+            ),
+            PolicyCriterionRecord(
+                policy_criterion_id=ready_criterion_deficit_id,
+                policy_snapshot_id=ready_policy_snapshot_id,
+                criterion_order=3,
+                criterion_key="neurologic_deficit",
+                description="Document objective neurologic deficit or another qualifying escalation factor.",
+                created_at=datetime(2026, 4, 15, 8, 32, 30),
+            ),
+            PolicyCriterionRecord(
+                policy_criterion_id=escalated_criterion_duration_id,
+                policy_snapshot_id=escalated_policy_snapshot_id,
+                criterion_order=1,
+                criterion_key="lumbar_duration",
+                description="Document persistent lumbar symptoms for at least six weeks.",
+                created_at=datetime(2026, 4, 15, 8, 47, 10),
+            ),
+            PolicyCriterionRecord(
+                policy_criterion_id=escalated_criterion_therapy_id,
+                policy_snapshot_id=escalated_policy_snapshot_id,
+                criterion_order=2,
+                criterion_key="conservative_therapy",
+                description="Document completed conservative therapy before advanced imaging.",
+                created_at=datetime(2026, 4, 15, 8, 47, 20),
+            ),
+            PolicyCriterionRecord(
+                policy_criterion_id=escalated_criterion_deficit_id,
+                policy_snapshot_id=escalated_policy_snapshot_id,
+                criterion_order=3,
+                criterion_key="neurologic_deficit",
+                description="Document objective neurologic deficit or another qualifying escalation factor.",
+                created_at=datetime(2026, 4, 15, 8, 47, 30),
             ),
             PolicyCriterionRecord(
                 policy_criterion_id=appeal_criterion_denial_id,
@@ -335,6 +572,72 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 created_at=datetime(2026, 4, 15, 9, 3, 30),
             ),
             EvidenceLedgerEntryRecord(
+                evidence_ledger_entry_id=ready_evidence_duration_id,
+                case_id=ready_case_id,
+                source_document_id=ready_order_doc_id,
+                evidence_type=EvidenceType.SYMPTOM_DURATION,
+                fact_text="Lumbar pain with radicular symptoms has persisted for seven weeks.",
+                normalized_value={"weeks": 7},
+                provenance_locator="body:sentence_1",
+                is_verified=True,
+                created_at=datetime(2026, 4, 15, 8, 33, 0),
+            ),
+            EvidenceLedgerEntryRecord(
+                evidence_ledger_entry_id=ready_evidence_therapy_id,
+                case_id=ready_case_id,
+                source_document_id=ready_therapy_doc_id,
+                evidence_type=EvidenceType.CONSERVATIVE_THERAPY,
+                fact_text="Completed supervised physical therapy and home exercise program without sufficient improvement.",
+                normalized_value={"therapy_weeks": 6, "home_exercise_program": True},
+                provenance_locator="section:assessment",
+                is_verified=True,
+                created_at=datetime(2026, 4, 15, 8, 33, 30),
+            ),
+            EvidenceLedgerEntryRecord(
+                evidence_ledger_entry_id=ready_evidence_deficit_id,
+                case_id=ready_case_id,
+                source_document_id=ready_order_doc_id,
+                evidence_type=EvidenceType.NEUROLOGIC_DEFICIT,
+                fact_text="Exam documents mild right dorsiflexion weakness consistent with objective neurologic deficit.",
+                normalized_value={"motor_weakness": True, "side": "right"},
+                provenance_locator="body:sentence_2",
+                is_verified=True,
+                created_at=datetime(2026, 4, 15, 8, 33, 45),
+            ),
+            EvidenceLedgerEntryRecord(
+                evidence_ledger_entry_id=escalated_evidence_duration_id,
+                case_id=escalated_case_id,
+                source_document_id=escalated_order_doc_id,
+                evidence_type=EvidenceType.SYMPTOM_DURATION,
+                fact_text="Lumbar pain symptoms have persisted for nine weeks.",
+                normalized_value={"weeks": 9},
+                provenance_locator="body:sentence_1",
+                is_verified=True,
+                created_at=datetime(2026, 4, 15, 8, 48, 0),
+            ),
+            EvidenceLedgerEntryRecord(
+                evidence_ledger_entry_id=escalated_evidence_therapy_id,
+                case_id=escalated_case_id,
+                source_document_id=escalated_therapy_doc_id,
+                evidence_type=EvidenceType.CONSERVATIVE_THERAPY,
+                fact_text="Completed supervised physical therapy and NSAID trial without sufficient improvement.",
+                normalized_value={"therapy_weeks": 6, "nsaid_trial": True},
+                provenance_locator="section:assessment",
+                is_verified=True,
+                created_at=datetime(2026, 4, 15, 8, 48, 30),
+            ),
+            EvidenceLedgerEntryRecord(
+                evidence_ledger_entry_id=escalated_evidence_deficit_id,
+                case_id=escalated_case_id,
+                source_document_id=escalated_order_doc_id,
+                evidence_type=EvidenceType.NEUROLOGIC_DEFICIT,
+                fact_text="Intermittent weakness complaints are described, but the exam is inconclusive.",
+                normalized_value={"motor_weakness": "uncertain"},
+                provenance_locator="body:sentence_2",
+                is_verified=True,
+                created_at=datetime(2026, 4, 15, 8, 48, 45),
+            ),
+            EvidenceLedgerEntryRecord(
                 evidence_ledger_entry_id=appeal_evidence_denial_id,
                 case_id=child_case_id,
                 source_document_id=appeal_denial_doc_id,
@@ -381,9 +684,63 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 case_id=parent_case_id,
                 policy_criterion_id=prior_criterion_deficit_id,
                 criterion_status=CriterionStatus.MISSING_EVIDENCE,
-                rationale_summary="No source document establishes a qualifying neurologic deficit or alternate escalation factor.",
+                rationale_summary="No source document establishes a qualifying neurologic deficit.",
                 requires_escalation=True,
                 created_at=datetime(2026, 4, 15, 9, 4, 50),
+            ),
+            CaseCriterionAssessmentRecord(
+                case_criterion_assessment_id="assessment-prior-ready-duration-001",
+                case_id=ready_case_id,
+                policy_criterion_id=ready_criterion_duration_id,
+                criterion_status=CriterionStatus.SATISFIED,
+                rationale_summary="Order note documents symptoms for seven weeks.",
+                requires_escalation=False,
+                created_at=datetime(2026, 4, 15, 8, 34, 30),
+            ),
+            CaseCriterionAssessmentRecord(
+                case_criterion_assessment_id="assessment-prior-ready-therapy-001",
+                case_id=ready_case_id,
+                policy_criterion_id=ready_criterion_therapy_id,
+                criterion_status=CriterionStatus.SATISFIED,
+                rationale_summary="Therapy note documents completed conservative therapy.",
+                requires_escalation=False,
+                created_at=datetime(2026, 4, 15, 8, 34, 40),
+            ),
+            CaseCriterionAssessmentRecord(
+                case_criterion_assessment_id="assessment-prior-ready-deficit-001",
+                case_id=ready_case_id,
+                policy_criterion_id=ready_criterion_deficit_id,
+                criterion_status=CriterionStatus.SATISFIED,
+                rationale_summary="Order note documents focal dorsiflexion weakness.",
+                requires_escalation=False,
+                created_at=datetime(2026, 4, 15, 8, 34, 50),
+            ),
+            CaseCriterionAssessmentRecord(
+                case_criterion_assessment_id="assessment-prior-escalated-duration-001",
+                case_id=escalated_case_id,
+                policy_criterion_id=escalated_criterion_duration_id,
+                criterion_status=CriterionStatus.SATISFIED,
+                rationale_summary="Order note documents symptoms for nine weeks.",
+                requires_escalation=False,
+                created_at=datetime(2026, 4, 15, 8, 49, 30),
+            ),
+            CaseCriterionAssessmentRecord(
+                case_criterion_assessment_id="assessment-prior-escalated-therapy-001",
+                case_id=escalated_case_id,
+                policy_criterion_id=escalated_criterion_therapy_id,
+                criterion_status=CriterionStatus.SATISFIED,
+                rationale_summary="Therapy note documents completed conservative therapy.",
+                requires_escalation=False,
+                created_at=datetime(2026, 4, 15, 8, 49, 40),
+            ),
+            CaseCriterionAssessmentRecord(
+                case_criterion_assessment_id="assessment-prior-escalated-deficit-001",
+                case_id=escalated_case_id,
+                policy_criterion_id=escalated_criterion_deficit_id,
+                criterion_status=CriterionStatus.UNRESOLVED,
+                rationale_summary="Documentation describes weakness complaints but does not resolve whether a qualifying objective deficit exists.",
+                requires_escalation=True,
+                created_at=datetime(2026, 4, 15, 8, 49, 50),
             ),
             CaseCriterionAssessmentRecord(
                 case_criterion_assessment_id="assessment-appeal-denial-001",
@@ -427,6 +784,42 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 created_at=datetime(2026, 4, 15, 9, 4, 41),
             ),
             CriterionAssessmentEvidenceLinkRecord(
+                criterion_assessment_evidence_link_id="assessment-evidence-link-prior-ready-duration-001",
+                case_criterion_assessment_id="assessment-prior-ready-duration-001",
+                evidence_ledger_entry_id=ready_evidence_duration_id,
+                created_at=datetime(2026, 4, 15, 8, 34, 31),
+            ),
+            CriterionAssessmentEvidenceLinkRecord(
+                criterion_assessment_evidence_link_id="assessment-evidence-link-prior-ready-therapy-001",
+                case_criterion_assessment_id="assessment-prior-ready-therapy-001",
+                evidence_ledger_entry_id=ready_evidence_therapy_id,
+                created_at=datetime(2026, 4, 15, 8, 34, 41),
+            ),
+            CriterionAssessmentEvidenceLinkRecord(
+                criterion_assessment_evidence_link_id="assessment-evidence-link-prior-ready-deficit-001",
+                case_criterion_assessment_id="assessment-prior-ready-deficit-001",
+                evidence_ledger_entry_id=ready_evidence_deficit_id,
+                created_at=datetime(2026, 4, 15, 8, 34, 51),
+            ),
+            CriterionAssessmentEvidenceLinkRecord(
+                criterion_assessment_evidence_link_id="assessment-evidence-link-prior-escalated-duration-001",
+                case_criterion_assessment_id="assessment-prior-escalated-duration-001",
+                evidence_ledger_entry_id=escalated_evidence_duration_id,
+                created_at=datetime(2026, 4, 15, 8, 49, 31),
+            ),
+            CriterionAssessmentEvidenceLinkRecord(
+                criterion_assessment_evidence_link_id="assessment-evidence-link-prior-escalated-therapy-001",
+                case_criterion_assessment_id="assessment-prior-escalated-therapy-001",
+                evidence_ledger_entry_id=escalated_evidence_therapy_id,
+                created_at=datetime(2026, 4, 15, 8, 49, 41),
+            ),
+            CriterionAssessmentEvidenceLinkRecord(
+                criterion_assessment_evidence_link_id="assessment-evidence-link-prior-escalated-deficit-001",
+                case_criterion_assessment_id="assessment-prior-escalated-deficit-001",
+                evidence_ledger_entry_id=escalated_evidence_deficit_id,
+                created_at=datetime(2026, 4, 15, 8, 49, 51),
+            ),
+            CriterionAssessmentEvidenceLinkRecord(
                 criterion_assessment_evidence_link_id="assessment-evidence-link-appeal-denial-001",
                 case_criterion_assessment_id="assessment-appeal-denial-001",
                 evidence_ledger_entry_id=appeal_evidence_denial_id,
@@ -463,8 +856,28 @@ def build_synthetic_header_seed() -> SyntheticSeed:
                 artifact_version_id=fact_package_version_id,
                 event_type=AuditEventType.ARTIFACT_VERSION_CREATED,
                 actor_type=ActorType.REVIEWER,
-                payload={"summary": "Synthetic fact package version linked to the prior-auth case.", "version_number": 1},
+                payload={"summary": "Synthetic fact package version linked to the blocked prior-auth case.", "version_number": 1},
                 created_at=datetime(2026, 4, 15, 9, 5, 0),
+            ),
+            AuditEventRecord(
+                audit_event_id="audit-case-created-ready-001",
+                case_id=ready_case_id,
+                artifact_id=None,
+                artifact_version_id=None,
+                event_type=AuditEventType.CASE_CREATED,
+                actor_type=ActorType.SEED_LOADER,
+                payload={"summary": "Synthetic ready-path prior-auth case created.", "workflow_family": "prior_auth_preparation"},
+                created_at=datetime(2026, 4, 15, 8, 30, 0),
+            ),
+            AuditEventRecord(
+                audit_event_id="audit-case-created-escalated-001",
+                case_id=escalated_case_id,
+                artifact_id=None,
+                artifact_version_id=None,
+                event_type=AuditEventType.CASE_CREATED,
+                actor_type=ActorType.SEED_LOADER,
+                payload={"summary": "Synthetic escalated prior-auth case created.", "workflow_family": "prior_auth_preparation"},
+                created_at=datetime(2026, 4, 15, 8, 45, 0),
             ),
             AuditEventRecord(
                 audit_event_id="audit-appeal-created-001",

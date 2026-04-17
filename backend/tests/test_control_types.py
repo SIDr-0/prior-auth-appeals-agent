@@ -6,6 +6,7 @@ from app.domain.control_types import (
     CaseWorkflowState,
     CriterionStatus,
     EvidenceType,
+    PriorAuthEvaluationOutcome,
     ReviewStatus,
     SourceDocumentType,
     StopStateCategory,
@@ -45,6 +46,14 @@ def test_control_type_definitions_include_locked_values() -> None:
     assert AuditEventType.CASE_CREATED == "case_created"
     assert AuditEventType.CASE_LINKED_TO_PARENT == "case_linked_to_parent"
     assert AuditEventType.ARTIFACT_VERSION_CREATED == "artifact_version_created"
+    assert AuditEventType.ARTIFACT_VERSION_SUPERSEDED == "artifact_version_superseded"
+    assert AuditEventType.PRIOR_AUTH_EVALUATION_REQUESTED == "prior_auth_evaluation_requested"
+    assert AuditEventType.PRIOR_AUTH_EVALUATION_READY == "prior_auth_evaluation_ready"
+    assert (
+        AuditEventType.PRIOR_AUTH_EVALUATION_BLOCKED_MISSING_EVIDENCE
+        == "prior_auth_evaluation_blocked_missing_evidence"
+    )
+    assert AuditEventType.PRIOR_AUTH_EVALUATION_ESCALATED == "prior_auth_evaluation_escalated"
 
     assert SourceDocumentType.ORDER_NOTE == "order_note"
     assert SourceDocumentType.DENIAL_NOTICE == "denial_notice"
@@ -62,6 +71,10 @@ def test_control_type_definitions_include_locked_values() -> None:
     assert CriterionStatus.CONFLICTING_EVIDENCE == "conflicting_evidence"
     assert CriterionStatus.NOT_APPLICABLE == "not_applicable"
     assert CriterionStatus.UNRESOLVED == "unresolved"
+
+    assert PriorAuthEvaluationOutcome.READY == "ready"
+    assert PriorAuthEvaluationOutcome.BLOCKED_MISSING_EVIDENCE == "blocked_missing_evidence"
+    assert PriorAuthEvaluationOutcome.ESCALATED == "escalated"
 
 
 def test_control_type_concepts_remain_separate() -> None:

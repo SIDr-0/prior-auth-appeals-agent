@@ -8,8 +8,12 @@ from app.persistence.queries import (
     CaseCriterionAssessmentListItem,
     EvidenceLedgerListItem,
     PolicySnapshotItem,
+    PriorAuthMissingEvidenceSummaryItemView,
+    PriorAuthReadinessSummaryItemView,
     SourceDocumentListItem,
     get_case_header_by_id,
+    get_current_canonical_prior_auth_missing_evidence_summary,
+    get_current_canonical_prior_auth_readiness_summary,
     get_lumbar_spine_mri_intake_payload_for_case,
     get_policy_snapshot_for_case,
     list_artifact_headers_for_case,
@@ -33,6 +37,9 @@ class CaseDetail:
     policy_snapshot: PolicySnapshotItem | None
     evidence_ledger_entries: list[EvidenceLedgerListItem]
     criterion_assessments: list[CaseCriterionAssessmentListItem]
+    current_prior_auth_evaluation_outcome: str | None
+    current_readiness_summary: PriorAuthReadinessSummaryItemView | None
+    current_missing_evidence_summary: PriorAuthMissingEvidenceSummaryItemView | None
 
 
 def get_case_detail(session: Session, case_id: str) -> CaseDetail | None:
@@ -46,6 +53,25 @@ def get_case_detail(session: Session, case_id: str) -> CaseDetail | None:
     if case_header.parent_case_id is not None:
         parent_case_header = get_case_header_by_id(session, case_header.parent_case_id)
 
+    current_readiness_summary = get_current_canonical_prior_auth_readiness_summary(
+        session,
+        case_id,
+    )
+    current_missing_evidence_summary = get_current_canonical_prior_auth_missing_evidence_summary(
+        session,
+        case_id,
+    )
+    current_prior_auth_evaluation_outcome = None
+    if current_readiness_summary is not None:
+        current_prior_auth_evaluation_outcome = current_readiness_summary.outcome
+    elif current_missing_evidence_summary is not None:
+        current_prior_auth_evaluation_outcome = current_missing_evidence_summary.outcome
+    elif case_header.stop_state is not None:
+        if case_header.stop_state.value == "escalation_required":
+            current_prior_auth_evaluation_outcome = "escalated"
+        elif case_header.stop_state.value == "blocked_non_terminal":
+            current_prior_auth_evaluation_outcome = "blocked_missing_evidence"
+
     return CaseDetail(
         case_header=case_header,
         parent_case_header=parent_case_header,
@@ -56,4 +82,7 @@ def get_case_detail(session: Session, case_id: str) -> CaseDetail | None:
         policy_snapshot=get_policy_snapshot_for_case(session, case_id),
         evidence_ledger_entries=list_evidence_ledger_entries_for_case(session, case_id),
         criterion_assessments=list_case_criterion_assessments_for_case(session, case_id),
+        current_prior_auth_evaluation_outcome=current_prior_auth_evaluation_outcome,
+        current_readiness_summary=current_readiness_summary,
+        current_missing_evidence_summary=current_missing_evidence_summary,
     )
